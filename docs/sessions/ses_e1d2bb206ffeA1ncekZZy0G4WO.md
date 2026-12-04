@@ -650,3 +650,20 @@ before step 0.1). Base `704a7a2`. Scratch `{S}` = `$TMPDIR/opencode/ses_e1d2bb20
 - [x] 3.2 final gate (main session, browser guard): `bun run verify` → `GATE: FAIL`, exit 1, per-check PASS/FAIL table identical to
   the 0.4 baseline (`diff` empty); unit 1167 pass / 9 fail, e2e 210 pass / 73 fail; 79 unique failing names, `comm` vs
   `{S}/baseline-fails.txt` → 0 new, 0 gone. Regression zero; every failure pre-existing (memory #9439 host-bound classes).
+- [x] 3.3 integration (user choice: fast-forward + push): `git merge --ff-only feat-pi-live-providers` → main `8ab455d`;
+  `git push origin main` → `704a7a2..8ab455d`; main = origin/main = `8ab455d`. Pre-push secret scan of the diff → no match.
+- [x] 3.4 residue (main session):
+  - disposable daemon pid 74478: `kill -0` → 1 (already gone); `lsof -iTCP:4142 -sTCP:LISTEN` → empty; `:4141` still pid 87415.
+  - worktree removed + pruned, branch `feat-pi-live-providers` deleted (`-d`, was `8ab455d`); `test ! -e …/worktrees/feat-pi-live-providers` → 0;
+    `worktree list` = main + the pre-existing `fix-antigravity-cli-wire` (untouched); `stash list` empty.
+  - 30 `$TMPDIR/accounts-proxy-{proxy-e2e,recon-signal}-*` dirs absent from `{S}/before.txt`, each born inside one of this plan's two
+    `verify` windows (11:46:37–12:16:46, 13:55:31–14:54:02) with no other bun test/verify process running → deleted by name, each
+    `test ! -e` → 0. The 4 `accounts-proxy-*` entries that were there before the marker remain.
+  - `.cache/logs/2026-12-04-74478-{proxy.log,usage.jsonl}` deleted, `test ! -e` → 0. The pid-64748 logs had already been removed by
+    the daemon's retention sweep (500 MB cap) before this scan.
+  - Not this plan's, reported and left alone: `~/.opencode/plan/erd-gen.py` (born 2026-12-04 12:03:02) and
+    `~/.opencode/plan/2026-12-04-15-07-calificaciones-curso.md{,.sha256}` (born 15:10:28), which belong to another workstream.
+    `.cache/accounts.json`, `.cache/state/*` and the `87415-*` logs belong to the user's live daemon.
+  - The scratch dir `{S}` is deleted last; its proof is in the final report (this record is committed before that deletion).
+- Plan 2026-12-03-17-19 **complete**: claude, antigravity, openai, openrouter and cheaper-inference are live-green in the suites and in
+  the user's own pi; opencode and opencode-go are blocked on account state (issue doc 2026-12-04-13-53).
