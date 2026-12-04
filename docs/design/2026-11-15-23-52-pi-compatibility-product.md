@@ -86,6 +86,9 @@ uc-pi-7 → none (proven end-to-end by uc-pi-5's antigravity tool turn, which is
   no extension): on every provider, `ACCOUNTS_PROXY_TOKEN` set to a wrong value → pi exits non-zero reporting the
   proxy's 401; one extra model `nosuch` added to that provider's list → pi exits non-zero reporting the proxy's 404
   `unknown model`.
+- **Live status (2026-12-04):** green on claude, antigravity, openai, openrouter and cheaper-inference. The opencode and
+  opencode-go cells are blocked on account state: empty balance, exhausted or withdrawn free models, and no Go
+  subscription. See `docs/issues/2026-12-04-13-53-opencode-gateways-live-blocked.md`.
 
 #### uc-pi-7 — A tool loop whose client omits tool-call ids
 

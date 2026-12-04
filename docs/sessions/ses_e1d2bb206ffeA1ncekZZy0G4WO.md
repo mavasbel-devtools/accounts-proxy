@@ -595,3 +595,58 @@ on any port: `lsof -nP -iTCP:4142` prints nothing and `kill -0 18592` fails.
 `packages/dialect-pi`, `apps/pi-extension`, the proxy's `/pi/models.json`, `/.well-known/pi` and `pi-config` command, the
 granularity gate, `tests/arch/pi-extension-runtime.test.ts`, the pinned pi schema, the design and plan documents, and the
 seven `P1`–`P7` laws in `AGENTS.md` — all merged at `c9dfd61` and installed in your checkout.
+
+---
+
+## Plan 2026-12-03-17-19 — pi live tier closed for all seven providers
+
+Plan: `/Users/mavasbel/Dev/repos/devtools/accounts-proxy/docs/plans/2026-12-03-17-19-pi-live-providers-plan.md`
+(approved 2026-12-03 at SHA-256 `7820659c8e0514588d30d2ab219da12a2ac9458270d344d4c6b3e975438eecb8`; `shasum -a 256 -c` → `OK`
+before step 0.1). Base `704a7a2`. Scratch `{S}` = `$TMPDIR/opencode/ses_e1d2bb206ffeA1ncekZZy0G4WO/pi-live-providers`.
+
+- [x] 0.1 `git merge --ff-only origin/main` → main `704a7a2`; `status --porcelain` empty.
+- [x] 0.2 (subagent, verified firsthand) worktree `feat-pi-live-providers` at `704a7a2`; `{S}/marker`, `{S}/before.txt` (11 listings).
+- [x] 0.3 (subagent, verified firsthand) `bun install --frozen-lockfile` exit 0 (bun 1.4.4, 220 packages); pi 1.5.2; status = the
+  two plan files only; plan copy `shasum -c` → `OK`. Observation (not acted on): the 2026-11-15 plan's `.sha256` still names the
+  removed `worktrees/feat-pi-compatibility/` path, so `shasum -c` on it fails to open the file; pre-existing.
+- [x] 0.4 baseline (main session, browser guard `{S}/no-browser-bin`): `bun run verify` → `GATE: FAIL`, exit 1 — typecheck PASS,
+  build PASS, docs lint PASS, `GRANULARITY: PASS (148 scenarios)`; unit+component+arch 1167 pass / 9 fail; e2e 210 pass / 73 fail;
+  merged coverage FAIL; recon parity ×11 FAIL. Same pre-existing classes as the 2026-11-18 baseline (host-bound unit ×9, darwin
+  login/recon e2e, Linux-only recon, memory #9439). 79 unique failing names → `{S}/baseline-fails.txt`, the regression base.
+- Stage 0 gate: HEAD `704a7a2`, `{S}/marker` present, `{S}/baseline-verify.txt` ends `exit=1` → green.
+- [x] 1.1 (subagent, verified firsthand) disposable daemon pid 64748 on `:4142`, home `{S}/daemon-home` (own token, copied
+  `proxy.yaml`/`state/`, shared `ACCOUNTS_PROXY_ACCOUNTS_FILE`); `/health` ok 7 providers; `/.well-known/pi` 200; `:4141` still pid 87415.
+- [x] 1.2 (subagent; responses re-read firsthand from `{S}/brief-1/out/*`) 15/24 plain probes (cap 32), **no winner for any api**:
+  400 `Model is unavailable` ×9 (minimax-m2.5-free, minimax-m3-free, qwen3.6-plus-free, qwen4-max-free, muse-spark-1.3/1.2-contributor-free,
+  glm-5-free, kimi-k2.5-free, deepseek-v4-flash); 429 `FreeUsageLimitError` ×2 (big-pickle, deepseek-v4.1-flash-free); 402 `Your balance
+  is empty` ×3 (claude-haiku-5-5, gpt-5-nano, gemini-3.5-flash-lite — every paid opencode model); `ModelDeprecated` ×1 (gemini-3-flash).
+  Escalated per step 1.2; **user decision 2026-12-04: record opencode blocked** like opencode-go, no further opencode spend.
+- [x] 1.3 no edit (every api `none`, per step content); `git diff` on `pi-opencode.test.ts` empty; typecheck exit 0; offline run
+  0 pass / 8 skip / 0 fail; `GRANULARITY: PASS (148 scenarios)`. Stray `/tmp/null` written by the subagent was removed, `test ! -e` → 0.
+- Stage 1 gate: daemon healthy; opencode apis recorded `none` (blocked, user decision); typecheck 0 → green with that verdict.
+- [x] 2.1 live tier run 1 (main session, `:4142`): `25 pass / 13 fail`, 38 tests, 115.57 s, `{S}/live.txt`. Green: claude,
+  antigravity, openrouter, cheaper-inference, pi-binary. Red: opencode-go ×6 and opencode ×6 (blocked, user decisions); **openai tool
+  turn ×1** — not login (refresh `auth.openai.com` → 200) but upstream `400 model_not_found`: "The 'gpt-5.5' model is not supported when
+  using Codex with a ChatGPT account" (`subreason: model_not_in_accessible_catalog`); the stored openai catalog still lists `openai/gpt-5.5`.
+  The fix edits `pi-openai.test.ts`, outside the inventory → escalated to the user (amendment). The `:4142` daemon (pid 64748) died with
+  the OpenCode server restart (`kill -0` fails). Adjacent finding, not acted on: 925 `/pi/models.json` + 871 `/.well-known/pi` client
+  requests for 38 tests (the same burst class seen 2026-11-16).
+- **Amendment 1 (user-approved 2026-12-04, recorded here, plan file unchanged):** inventory gains
+  `apps/pi-extension/tests/live/pi-openai.test.ts`; re-derive its cell by probe, next openai id after `gpt-5.5`, ≤ 3 probes.
+  - `:4142` daemon restarted (pid 74478, same home), `/health` ok 7 providers.
+  - Probe 1/3 (tool turn, cap 64, `{S}/brief-2/probe.sh`): `openai/gpt-5.6-luna` → exit 0, `PINEAPPLE`. Winner; no further probes.
+  - Edit: `MODEL`/`MODEL_ID` → `openai/gpt-5.6-luna`, header lines 9–13 record the 400 and the re-derivation. typecheck exit 0.
+  - Re-run `pi-openai.test.ts` live on `:4142` → `3 pass / 0 fail`, `{S}/live-openai.txt`.
+- Step 2.1 gate (with amendment 1): failing set = opencode-go ×6 + opencode ×6, all blocked by user decision; claude, antigravity,
+  openai, openrouter, cheaper-inference, pi-binary → 0 fail → green.
+- [x] 2.2 user's own pi (installed extension, `:4141` pid 87415, no `-e`, no env), `{S}/smoke.tsv`: claude-fable-5 `OK`,
+  antigravity claude-opus-5-5-high `OK`, openai gpt-5.6-luna `OK`, openrouter baidu/ernie-5.5-flash-preview:free `OK` (two upstream
+  429s retried by pi, then 200 — `:4141` usage log 19:52:54–19:53:01Z), cheaper-inference gpt-5.1-codex `OK`; all exit 0. 5 rows,
+  not 6: opencode is blocked (step 1.2). Stage 2 gate green.
+- [x] 3.1 issue `docs/issues/2026-12-04-13-53-opencode-gateways-live-blocked.md` (known/inferred/not known, per-cell upstream statuses
+  from the `:4142` `proxy.log`, the step 1.2 probe table, what clears it); uc-pi-5 in the product design gains a "Live status
+  (2026-12-04)" bullet pointing to it. `lint-docs` → `docs lint PASS (85 markdown files)`; `GRANULARITY: PASS (148 scenarios)`;
+  `docs-in-step.test.ts` 14 pass / 2 fail — both failing names are in `{S}/baseline-fails.txt` (README overhaul `704a7a2`), pre-existing.
+- [x] 3.2 final gate (main session, browser guard): `bun run verify` → `GATE: FAIL`, exit 1, per-check PASS/FAIL table identical to
+  the 0.4 baseline (`diff` empty); unit 1167 pass / 9 fail, e2e 210 pass / 73 fail; 79 unique failing names, `comm` vs
+  `{S}/baseline-fails.txt` → 0 new, 0 gone. Regression zero; every failure pre-existing (memory #9439 host-bound classes).
