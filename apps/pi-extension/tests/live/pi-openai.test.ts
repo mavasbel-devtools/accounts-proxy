@@ -6,7 +6,11 @@
 // PiConfigCodec): openai routes 8 of 8 models to openai-responses, the only cell.
 // A3 ranking (cost.input+cost.output asc, ties cacheRead then id): every openai
 // model has cost=null (sum=Infinity), so the cheapest toolCall:true model is the
-// first by id: openai/gpt-5.5. One paid turn: the tool turn (b); the plain turn
+// first by id: openai/gpt-5.5 — until 2026-12-04, when the upstream answered 400
+// model_not_found "The 'gpt-5.5' model is not supported when using Codex with a
+// ChatGPT account" (model_not_in_accessible_catalog). Re-derived by probe (plan
+// 2026-12-03-17-19 amendment 1): the next by id, openai/gpt-5.6-luna, passed the
+// tool turn. One paid turn: the tool turn (b); the plain turn
 // (a) is removed per A3. No thinking turn here: the single openai-responses
 // thinking turn runs on the cheapest reasoning model of that api across the whole
 // table (opencode-go/crouton-alpha-free), so it lives in pi-opencode-go.test.ts.
@@ -41,8 +45,8 @@ const MINIMAL_FLAGS = [
   "--no-session",
 ] as const;
 
-const MODEL = "ap-openai/openai/gpt-5.5";
-const MODEL_ID = "openai/gpt-5.5";
+const MODEL = "ap-openai/openai/gpt-5.6-luna";
+const MODEL_ID = "openai/gpt-5.6-luna";
 
 const agentDirs: string[] = [];
 afterEach(() => {
