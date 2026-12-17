@@ -1,0 +1,47 @@
+<mxfile>
+<diagram id="page-1" name="Page-1">
+<mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1000" pageHeight="600" background="#ffffff">
+<root>
+<mxCell id="0"/>
+<mxCell id="1" parent="0"/>
+<mxCell id="t1" value="Context: relay-agy trust boundary" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=16;" vertex="1" parent="1">
+<mxGeometry x="20" y="8" width="700" height="28" as="geometry"/>
+</mxCell>
+<mxCell id="p1" value="Caller — person&#xa;opencode / pi client" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+<mxGeometry x="80" y="250" width="160" height="90" as="geometry"/>
+</mxCell>
+<mxCell id="p2" value="Proxy daemon — system&#xa;127.0.0.1 loopback" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+<mxGeometry x="400" y="250" width="200" height="90" as="geometry"/>
+</mxCell>
+<mxCell id="p3" value="Operator — person&#xa;holds config + sign-in" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+<mxGeometry x="400" y="440" width="200" height="90" as="geometry"/>
+</mxCell>
+<mxCell id="p4" value="Google API — external&#xa;daily-cloudcode-pa" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+<mxGeometry x="720" y="120" width="180" height="90" as="geometry"/>
+</mxCell>
+<mxCell id="p5" value="Reference catalog — external&#xa;models.opencode.ai" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+<mxGeometry x="720" y="250" width="180" height="90" as="geometry"/>
+</mxCell>
+<mxCell id="tb" value="trust boundary: loopback (above) ⇄ host stores (below)" style="line;html=1;strokeColor=#666666;dashed=1;align=center;verticalLabelPosition=bottom;verticalAlign=top;" vertex="1" parent="1">
+<mxGeometry x="60" y="400" width="880" height="10" as="geometry"/>
+</mxCell>
+<mxCell id="f1" value="sends turn+token" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;labelBackgroundColor=#ffffff;" edge="1" source="p1" target="p2" parent="1">
+<mxGeometry relative="1" as="geometry"/>
+</mxCell>
+<mxCell id="f2" value="provides config+sign-in" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;labelBackgroundColor=#ffffff;" edge="1" source="p3" target="p2" parent="1">
+<mxGeometry relative="1" as="geometry"/>
+</mxCell>
+<mxCell id="f3" value="opens upstream TLS" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;labelBackgroundColor=#ffffff;" edge="1" source="p2" target="p4" parent="1">
+<mxGeometry relative="1" as="geometry">
+<Array as="points">
+<mxPoint x="550" y="165"/>
+</Array>
+</mxGeometry>
+</mxCell>
+<mxCell id="f4" value="reads enrichment" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=classic;labelBackgroundColor=#ffffff;" edge="1" source="p2" target="p5" parent="1">
+<mxGeometry relative="1" as="geometry"/>
+</mxCell>
+</root>
+</mxGraphModel>
+</diagram>
+</mxfile>

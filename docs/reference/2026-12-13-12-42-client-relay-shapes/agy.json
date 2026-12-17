@@ -1,0 +1,115 @@
+{
+ "client": "agy",
+ "clientVersion": "1.5.29",
+ "clientDigest": "e204d3bc1360caa198236419345c16e4050f0da051baf70356b9775b4c147246",
+ "clientDigestNote": "immutable observer copy obs2/agy-observer; live /Users/mavasbel/.local/bin/agy is 1.5.30 (7cd27f5a) and rejects the 1.5.29 catalog ids",
+ "provenance": {
+  "plan": "/Users/mavasbel/.opencode/plan/2026-12-12-17-27-live-teardown-relay-plan.md",
+  "digest": "e26e152c2f8938658683468635195a52061ed5624c",
+  "turn": "agy-turn.md",
+  "table": "control-point-table.md",
+  "logs": [
+   "probe3.log",
+   "probe4.log",
+   "probe5.log",
+   "effort.log",
+   "control.log",
+   "queue-events.log",
+   "probe6.log",
+   "probe7.log",
+   "probe8.log",
+   "bp4-debug.log"
+  ],
+  "dumps": [
+   "rea-map/obs/memdump.bin (16 KB: 4x v1_req object headers, zero printable strings)"
+  ]
+ },
+ "transport": {
+  "printFlag": "-p",
+  "machine": "machine_generate",
+  "requestProto": "google3/google/internal/cloud/code/v1beta1/v1internal_prediction_service_go_proto.GenerateContentRequest",
+  "responseProto": "google3/google/internal/cloud/code/v1beta1/v1internal_prediction_service_go_proto.GenerateContentResponse",
+  "roundTripsPerToolTurn": 2,
+  "roundTripsPerTextTurn": 1,
+  "perTripSignature": "4 v1_req hits + 14 v1_resp hits per GenerateContent round trip",
+  "roundTripsTwoToolTurn": 3,
+  "mediaRoundTrips": 2
+ },
+ "seams": [
+  {
+   "code": "O",
+   "controlPoint": "v1internal GenerateContentRequest.ProtoReflect",
+   "address": "0x10099c010",
+   "hitsToolTurn": 8,
+   "hitsTextTurn": 4,
+   "hits": 8
+  },
+  {
+   "code": "I",
+   "controlPoint": "v1internal GenerateContentResponse.ProtoReflect",
+   "address": "0x10099c340",
+   "hitsToolTurn": 28,
+   "hitsTextTurn": 14,
+   "hits": 28
+  },
+  {
+   "code": "S",
+   "controlPoint": "FetchAvailableModelsRequest.ProtoReflect",
+   "address": "0x100998b50",
+   "hits": 3
+  },
+  {
+   "code": "S",
+   "controlPoint": "local Backend.SendUserCascadeMessage",
+   "address": "0x1037f7e50",
+   "hits": 1
+  }
+ ],
+ "envelope": {
+  "defaultModelAlias": "Gemini 3.8 Flash (Medium)",
+  "defaultModelResolved": "Gemini 4 Hydrogen (High)",
+  "effortLowResolved": "Gemini 4 Hydrogen (Low)",
+  "effortFlag": "--effort low",
+  "systemPrompt": "workspace AGENTS.md injected as rules; oversize logs truncation (min3.log); small files silent",
+  "toolsOffered": [
+   "run_command"
+  ],
+  "functionCallPath": "inside GenerateContent request/response parts (call_11355422654994005682, conv 35a5771d step 2)",
+  "thinking": "CLI default Medium row; Low row via --effort low",
+  "multiTool": "each sequential tool call adds one round trip (probe6: 12/42 for 2 calls)",
+  "media": "read_file returns file bytes into trajectory; bytes travel in trip-2 request (probe7)",
+  "effortLowLabel": "Gemini 4 Hydrogen (Low)"
+ },
+ "refuted": [
+  {
+   "controlPoint": "SendUserCascadeMessageRequest.ProtoReflect",
+   "address": "0x100a57150",
+   "hits": 0,
+   "reason": "print mode uses in-process local-backend call, no proto marshal"
+  },
+  {
+   "controlPoint": "protoTrajectory.StepSize",
+   "address": "0x100917380",
+   "hits": 0,
+   "reason": "print path never calls StepSize"
+  }
+ ],
+ "unknowns": [
+  {
+   "item": "TUI cascade path",
+   "boundary": "TUI under LLDB never reached machine_generate"
+  },
+  {
+   "item": "thinkingBudget numeric value on the wire",
+   "boundary": "label observed (model_config_manager), proto bytes not dumped"
+  },
+  {
+   "item": "raw serialized request bytes (incl. numeric thinkingBudget)",
+   "boundary": "object header only via ReadMemory at ProtoReflect; serializer tracing needed; vendor-accepted shape already in-repo (antigravity-native.ts)"
+  },
+  {
+   "item": "TUI cascade path",
+   "boundary": "CLOSED: 3 LLDB launches never submitted a prompt (3rd confounded by upstream dial timeouts); print mode is the proven drive path"
+  }
+ ]
+}

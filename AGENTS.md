@@ -17,9 +17,14 @@ Gemini `generateContent` formats and routes each request to one of seven provide
   `cheaper-inference`.
 
 A model accepts some formats natively (one fixed format per subscription provider; per model, or uniformly, on a
-gateway); a request in any other format answers 400 `unsupported_feature`. The proxy does not translate between
-formats: P5 was cancelled on 2026-10-14 and its translation-only code removed (decision D1-A,
-[plan](docs/plans/2026-10-16-00-08-model-catalog-docs-plan.md)).
+gateway); a request in any other format answers 400 `unsupported_feature`.
+
+**Relay law** (live-teardown relay plan, 2026-12-12; `agy` proven 2026-12-13). The proxy relays a caller's turn
+through the real client's own transport (client relay): the client keeps authentication, TLS, retries and streaming;
+the proxy substitutes the conversation at the outbound seam and takes the answer at the inbound seam, translating
+between the caller's format and the client's format. This supersedes the earlier no-translation clause, which
+held only after P5 was cancelled on 2026-10-14 and its translation-only code removed
+(decision D1-A, [model catalog and docs plan](docs/plans/2026-10-16-00-08-model-catalog-docs-plan.md)).
 
 ## 2. Architecture law (enforced by `tests/arch/architecture.test.ts`; part of `verify`)
 - **Workspaces.**
