@@ -146,6 +146,9 @@ export async function makeHome(yaml: string = BOTH_PROVIDERS, port?: number): Pr
   const opener = join(bin, "xdg-open");
   writeFileSync(opener, `#!/bin/sh\nexec "${process.execPath}" "${join(import.meta.dir, "fake-browser.ts")}" "$1"\n`);
   chmodSync(opener, 0o755);
+  const darwinOpener = join(bin, "open");
+  writeFileSync(darwinOpener, `#!/bin/sh\nexec "${process.execPath}" "${join(import.meta.dir, "fake-browser.ts")}" "$1"\n`);
+  chmodSync(darwinOpener, 0o755);
   return { dir, port: chosen, browserLog: join(dir, "browser.log"), bin };
 }
 

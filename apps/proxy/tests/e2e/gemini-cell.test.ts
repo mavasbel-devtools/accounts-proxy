@@ -2,8 +2,6 @@
 // the daemon's HTTP route (P4 plan §2.3, decisions Q2–Q4, amendment B1), and the request the upstream really received
 // is asserted from the replay server's record. Scripted upstream answers cover the stream shapes the cell must handle.
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chmodSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { E2E_TEST_TIMEOUT_MS } from "@accounts-proxy/scripts/gate/run-tests.ts";
 import { removeTemporary } from "@accounts-proxy/test-support/temporary.ts";
 import { makeHome, runProxy, startDaemon, type SignedInDaemon } from "@accounts-proxy/test-support/e2e/proxy-process.ts";
@@ -15,14 +13,8 @@ const upstreams = new ReplayUpstreams();
 let env: SignedInDaemon;
 beforeAll(async () => {
   upstreams.start();
-  // Authorized test-only deviation (plan amendment 6): on darwin the login spawns the real `open` while the harness
-  // fakes only `xdg-open`, so no login callback can arrive. The daemon child's PATH has home.bin first, so this `open`
-  // fake — exactly the form makeHome uses for `xdg-open` — is found before the system one. On Linux CI browserCommand
-  // still uses `xdg-open`, so this file is inert there. All logins stay replay-only.
+  // The browser fake ships from makeHome (tests/support/e2e/proxy-process.ts) under both `xdg-open` and `open`; nothing per-file is needed.
   const home = await makeHome(["providers:", "  claude: {enabled: true, acknowledgeTermsRisk: true}", "  antigravity: {enabled: true, acknowledgeTermsRisk: true}", ""].join("\n"));
-  const opener = join(home.bin, "open");
-  writeFileSync(opener, `#!/bin/sh\nexec "${process.execPath}" "${join(import.meta.dir, "..", "..", "..", "..", "tests", "support", "e2e", "fake-browser.ts")}" "$1"\n`);
-  chmodSync(opener, 0o755);
   for (const provider of ["antigravity", "claude"]) {
     const login = await runProxy(home, ["login", provider, "--timeout-seconds", "30"], upstreams.seamEnv());
     expect(login.code).toBe(0);
