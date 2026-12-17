@@ -5,7 +5,7 @@ import { connect } from "node:net";
 import { PayloadTooLargeError } from "@accounts-proxy/core/domain/errors.ts";
 import { MemoryLogger } from "@accounts-proxy/test-support/fakes.ts";
 import { HttpHandler, type InboundRequest, type OutboundResponse } from "@accounts-proxy/proxy/adapters/inbound/http/http-handler.ts";
-import { MAX_BODY_BYTES, NodeHttpServer, PortInUseError } from "@accounts-proxy/proxy/adapters/inbound/http/node-http-server.ts";
+import { MAX_BODY_BYTES, NodeHttpServer, PortInUseError, bindFailure } from "@accounts-proxy/proxy/adapters/inbound/http/node-http-server.ts";
 import { LoggingErrorReporter } from "@accounts-proxy/proxy/application/error-reporter.ts";
 
 class Scripted extends HttpHandler {
@@ -191,14 +191,19 @@ describe("NodeHttpServer", () => {
     expect(await (await fetch(`${url}/b`)).text()).toBe("");
   });
 
-  test("a busy port is PortInUseError; another listen failure is passed through", async () => {
+  test("a busy port is PortInUseError", async () => {
     const { listening } = await serve(async () => ({ status: 204, headers: {}, body: once("") }));
     const busy = new NodeHttpServer(new Scripted(async () => ({ status: 204, headers: {}, body: once("") })), { host: "127.0.0.1", port: listening.port, maxBodyBytes: 1 }, new LoggingErrorReporter(new MemoryLogger()));
     const error = await busy.start().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(PortInUseError);
     expect((error as PortInUseError).message).toBe(`127.0.0.1:${listening.port} is already in use (another accounts-proxy, or another program); choose another port in proxy.yaml`);
-    const foreign = new NodeHttpServer(new Scripted(async () => ({ status: 204, headers: {}, body: once("") })), { host: "203.0.113.1", port: 0, maxBodyBytes: 1 }, new LoggingErrorReporter(new MemoryLogger()));
-    expect(((await foreign.start().catch((e: unknown) => e)) as NodeJS.ErrnoException).code).toBe("EADDRNOTAVAIL");
+  });
+
+  test("bindFailure: a taken port becomes PortInUseError; any other bind error is passed through", () => {
+    const taken = Object.assign(new Error("bind"), { code: "EADDRINUSE" });
+    expect(bindFailure("127.0.0.1", 4141, taken)).toBeInstanceOf(PortInUseError);
+    const other = Object.assign(new Error("bind"), { code: "EACCES" });
+    expect(bindFailure("127.0.0.1", 4141, other)).toBe(other);
   });
 
   test("stop: an in-flight response finishes inside the grace period; past it, connections are closed", async () => {

@@ -149,6 +149,16 @@ function antigravityRoot(): string {
   return realpathSync(root);
 }
 
+/** Whether this host carries the Antigravity bundle the catalogue resolves, so a test can say it did not run. */
+export function hasAntigravityBundle(): boolean {
+  try {
+    antigravityRoot();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const home = homedir();
 
 /** Directories every login-capable desktop stack may write; guarded for every client. */

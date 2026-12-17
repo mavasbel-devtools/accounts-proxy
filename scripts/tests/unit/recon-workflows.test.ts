@@ -4,7 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import { allWorkflows, workflowById, workflowsFor } from "@accounts-proxy/scripts/recon/workflows/catalogue.ts";
 import { dismissExpression, modelChoiceExpression } from "@accounts-proxy/scripts/recon/run.ts";
-import { allClients } from "@accounts-proxy/scripts/recon/clients.ts";
+import { allClients, hasAntigravityBundle } from "@accounts-proxy/scripts/recon/clients.ts";
 
 const EXPECTED = ["bootstrap", "turn", "turn-tools", "multiturn", "abort", "error"] as const;
 
@@ -82,7 +82,7 @@ describe("workflow catalogue", () => {
     expect(() => workflowById("claude", "not-a-workflow")).toThrow(/unknown workflow/);
   });
 
-  test("a GUI turn clears the trust modal and the onboarding carousel before typing", () => {
+  test.skipIf(!hasAntigravityBundle())("a GUI turn clears the trust modal and the onboarding carousel before typing", () => {
     // Measured on Antigravity 1.107.0: both dialogs cover the chat panel on every start, and the chat input does not
     // exist until the carousel is skipped. A turn workflow that skips this step captures nothing.
     const turn = workflowById("antigravity", "turn");

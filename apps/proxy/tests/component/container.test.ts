@@ -402,9 +402,9 @@ describe("hermetic test hooks", () => {
   const seams = { claudeApi: "http://127.0.0.1:1", claudeOAuth: "http://127.0.0.1:1", antigravityApi: "http://127.0.0.1:1", googleOAuth: "http://127.0.0.1:1", openaiApi: "http://127.0.0.1:1", openaiAuth: "http://127.0.0.1:1", gateways: "http://127.0.0.1:1" };
 
   test("absent: nothing changes; present: parsed", () => {
-    expect(hooksFrom({}, {})).toEqual({ platform: undefined, upstreamIdleMs: undefined, lockTimeoutMs: undefined, lockStatVanishes: false, listenUnassigned: false, accountsEdited: undefined });
+    expect(hooksFrom({}, {})).toEqual({ platform: undefined, upstreamIdleMs: undefined, lockTimeoutMs: undefined, lockStatVanishes: false, listenUnassigned: false, accountsEdited: undefined, listenError: undefined });
     const env = { ACCOUNTS_PROXY_TEST_PLATFORM: "win32", ACCOUNTS_PROXY_TEST_UPSTREAM_IDLE_MS: "1000", ACCOUNTS_PROXY_TEST_LOCK_TIMEOUT_MS: "200", ACCOUNTS_PROXY_TEST_LOCK_STAT_VANISHES: "1", ACCOUNTS_PROXY_TEST_LISTEN_UNASSIGNED: "1", ACCOUNTS_PROXY_TEST_ACCOUNTS_EDITED: "2" };
-    expect(hooksFrom(env, seams)).toEqual({ platform: "win32", upstreamIdleMs: 1000, lockTimeoutMs: 200, lockStatVanishes: true, listenUnassigned: true, accountsEdited: 2 });
+    expect(hooksFrom(env, seams)).toEqual({ platform: "win32", upstreamIdleMs: 1000, lockTimeoutMs: 200, lockStatVanishes: true, listenUnassigned: true, accountsEdited: 2, listenError: undefined });
   });
 
   test.each([

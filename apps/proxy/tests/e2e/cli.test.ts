@@ -1,6 +1,7 @@
 // The CLI black-box: each command is the real entry in its own process against the replay upstreams. Browser logins
 // go through the fake `xdg-open`; the paste-code login reads the code from stdin.
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { isLinux } from "@accounts-proxy/test-support/host.ts";
 import { E2E_TEST_TIMEOUT_MS } from "@accounts-proxy/scripts/gate/run-tests.ts";
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -141,6 +142,15 @@ describe("accounts-proxy CLI (e2e)", () => {
     expect(readPool(home, "antigravity")).toBeUndefined();
   });
 
+  test("a linux host opens the login URL with xdg-open", async () => {
+    home = await makeHome();
+    const linux = (argv: string[]) => runProxy(home!, argv, { ...upstreams.seamEnv(), ACCOUNTS_PROXY_TEST_PLATFORM: "linux" });
+    const claude = await linux(["login", "claude", "--timeout-seconds", "30"]);
+    expect([claude.code, claude.stderr]).toEqual([0, ""]);
+    const opened = readFileSync(home.browserLog, "utf8").trim().split("\n").filter((l) => l.startsWith("http")).map((u) => new URL(u));
+    expect(opened.map((u) => u.pathname)).toEqual(["/cai/oauth/authorize"]);
+  });
+
   test("paste-code login (--manual) reads code#state from stdin", async () => {
     home = await makeHome();
     const result = await run(["login", "claude", "--manual"], async (stdout) => {
@@ -154,7 +164,7 @@ describe("accounts-proxy CLI (e2e)", () => {
     expect((await run(["login", "antigravity", "--manual"])).stderr).toBe("error: antigravity has no paste-code login; use the browser login\n");
   });
 
-  test("the token is created under the token lock: a token another process stored while this one waited is kept (W1)", async () => {
+  test.skipIf(!isLinux)("the token is created under the token lock: a token another process stored while this one waited is kept (W1)", async () => {
     home = await makeHome();
     mkdirSync(join(home.dir, "locks"), { recursive: true, mode: 0o700 });
     const lock = join(home.dir, "locks", "token.lock");
@@ -181,4 +191,19 @@ describe("accounts-proxy CLI (e2e)", () => {
     expect(status.code).toBe(1);
     expect(status.stdout).toStartWith(`not running at http://127.0.0.1:${home.port} (nothing is listening: `);
   });
+  test("two token commands started together create one token", async () => {
+    home = await makeHome();
+    const [first, second] = await Promise.all([run(["token"]), run(["token"])]);
+    expect([first.code, second.code]).toEqual([0, 0]);
+    expect(first.stdout).toMatch(/^[A-Za-z0-9_-]{43}\n$/);
+    expect(second.stdout).toBe(first.stdout);
+  });
+
+  test("the listen-error hook reports the bind failure unchanged", async () => {
+    home = await makeHome();
+    const result = await runProxy(home!, ["serve"], { ...upstreams.seamEnv(), ACCOUNTS_PROXY_TEST_LISTEN_ERROR: "EACCES" });
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("injected bind failure");
+  });
+
 });

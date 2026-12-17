@@ -143,9 +143,13 @@ export async function makeHome(yaml: string = BOTH_PROVIDERS, port?: number): Pr
   writeFileSync(join(dir, "proxy.yaml"), `port: ${chosen}\n${yaml}`);
   const bin = join(dir, "bin");
   mkdirSync(bin);
-  const opener = join(bin, "xdg-open");
-  writeFileSync(opener, `#!/bin/sh\nexec "${process.execPath}" "${join(import.meta.dir, "fake-browser.ts")}" "$1"\n`);
-  chmodSync(opener, 0o755);
+  const body = `#!/bin/sh\nexec "${process.execPath}" "${join(import.meta.dir, "fake-browser.ts")}" "$1"\n`;
+  // browser-launcher.ts runs `open` on darwin and `xdg-open` elsewhere; both names must reach the fake, or the real
+  // browser opens a tab per login test on macOS and every callback waits for a browser that never ran.
+  for (const name of ["xdg-open", "open"]) {
+    writeFileSync(join(bin, name), body);
+    chmodSync(join(bin, name), 0o755);
+  }
   return { dir, port: chosen, browserLog: join(dir, "browser.log"), bin };
 }
 

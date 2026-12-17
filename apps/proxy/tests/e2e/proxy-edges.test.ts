@@ -3,6 +3,7 @@
 // openers, refused or odd logins, disabled providers, aliases and addresses, missing or odd stored files, and the
 // process environment (default data directory, partial seams, hermetic hook validation).
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { isLinux } from "@accounts-proxy/test-support/host.ts";
 import { E2E_TEST_TIMEOUT_MS } from "@accounts-proxy/scripts/gate/run-tests.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
@@ -160,9 +161,11 @@ describe("HTTP edges", () => {
     await new Promise<void>((resolve) => socket.once("connect", () => resolve()));
     socket.pause();
     socket.write(`POST /anthropic${MESSAGES} HTTP/1.1\r\nhost: 127.0.0.1\r\nx-api-key: ${s.token}\r\ncontent-type: application/json\r\ncontent-length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
-    await until(() => produced > 20, "the upstream to produce");
+    await until(() => produced > 0, "the upstream to produce");
     await Bun.sleep(300);
     const stalledAt = produced;
+    await Bun.sleep(300);
+    expect(produced).toBe(stalledAt);
     expect(stalledAt).toBeLessThan(400);
     socket.destroy();
     await until(() => cancelled, "the upstream cancel");
@@ -232,7 +235,7 @@ describe("HTTP edges", () => {
     expect(await loggedEventually(home!, "sent nothing for 500 ms")).toContain("sent nothing for 500 ms");
   });
 
-  test("hook: an address the OS cannot bind is fatal with the OS error", async () => {
+  test.skipIf(!isLinux)("hook: an address the OS cannot bind is fatal with the OS error", async () => {
     home = await makeHome(CLAUDE_ONLY);
     const refused = await run(["serve"], { ACCOUNTS_PROXY_TEST_LISTEN_UNASSIGNED: "1" });
     expect(refused.code).toBe(1);
@@ -244,7 +247,7 @@ describe("logins", () => {
   test("hook: other platforms' openers are not found here; the login then waits and times out", async () => {
     home = await makeHome(CLAUDE_ONLY);
     for (const platform of ["win32", "darwin"]) {
-      const result = await run(["login", "claude", "--timeout-seconds", "1"], { ACCOUNTS_PROXY_TEST_PLATFORM: platform, PATH: home.bin });
+      const result = await run(["login", "claude", "--timeout-seconds", "1"], { ACCOUNTS_PROXY_TEST_PLATFORM: platform, PATH: join(home.dir, "no-opener") }); // a path that does not exist: the platform's own opener must not resolve
       expect([result.code, result.stderr]).toEqual([1, "error: no browser callback within 1 s\n"]);
     }
     expect(proxyLog().match(/WARN claude: could not open the browser/g)).toHaveLength(2);

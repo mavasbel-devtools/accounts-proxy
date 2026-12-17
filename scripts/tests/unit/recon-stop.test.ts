@@ -1,6 +1,7 @@
 // How a run stops a sandboxed client: the command inside the sandbox gets SIGTERM first, so it runs its own shutdown;
 // the sandbox is signalled only when the command does not exit within the grace.
 import { describe, expect, test } from "bun:test";
+import { isLinux } from "@accounts-proxy/test-support/host.ts";
 import { spawn } from "node:child_process";
 import {
   ProcessControl,
@@ -82,7 +83,7 @@ describe("stopSandboxed", () => {
 });
 
 describe("ProcProcessControl", () => {
-  test("reads a real process's children and signals it; a gone process has none and cannot be signalled", async () => {
+  test.skipIf(!isLinux)("reads a real process's children and signals it; a gone process has none and cannot be signalled", async () => {
     const parent = spawn("sh", ["-c", "sleep 30 & wait"], { stdio: "ignore" });
     const control = new ProcProcessControl();
     let kids: readonly number[] = [];

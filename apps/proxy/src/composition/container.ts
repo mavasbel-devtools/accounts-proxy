@@ -90,10 +90,11 @@ import { HelpCommand } from "@accounts-proxy/proxy/adapters/inbound/cli/help-com
 import type { HttpHandler } from "@accounts-proxy/proxy/adapters/inbound/http/http-handler.ts";
 import type { ErrorReporterPort } from "@accounts-proxy/core/ports/inbound/diagnostics.ts";
 import type { Driver } from "@accounts-proxy/proxy/adapters/inbound/driver.ts";
-import { MAX_BODY_BYTES, NodeHttpServer } from "@accounts-proxy/proxy/adapters/inbound/http/node-http-server.ts";
+import { MAX_BODY_BYTES, NodeHttpServer, bindFailure } from "@accounts-proxy/proxy/adapters/inbound/http/node-http-server.ts";
 import { RouteHandler } from "@accounts-proxy/proxy/adapters/inbound/http/route-handler.ts";
 import { ProcessShutdownSignal } from "@accounts-proxy/proxy/adapters/inbound/process-shutdown-signal.ts";
-import type { ShutdownSignal } from "@accounts-proxy/proxy/adapters/inbound/server.ts";
+import type { ShutdownSignal, Listening } from "@accounts-proxy/proxy/adapters/inbound/server.ts";
+import { Server } from "@accounts-proxy/proxy/adapters/inbound/server.ts";
 import { SystemBrowserLauncher } from "@accounts-proxy/proxy/adapters/outbound/browser-launcher.ts";
 import { FetchTransport, type FetchFunction } from "@accounts-proxy/proxy/adapters/outbound/fetch-transport.ts";
 import { DEFAULT_LOCK_OPTIONS, FileLock, vanishingStatFs, type FileLockOptions, type LockFs } from "@accounts-proxy/proxy/adapters/outbound/file-lock.ts";
@@ -199,6 +200,8 @@ export type TestHooks = {
   readonly lockStatVanishes: boolean;
   /** The daemon binds UNASSIGNED_TEST_HOST, so listen fails with an error other than EADDRINUSE. */
   readonly listenUnassigned: boolean;
+  /** A bind failure carrying this errno, so the pass-through side of the listen mapping is reachable in the e2e tier. */
+  readonly listenError: string | undefined;
   /** The first n writes of the accounts file see a hand edit before their rename (plan 2026-10-26-23-32 A3b). */
   readonly accountsEdited: number | undefined;
 };
@@ -213,6 +216,7 @@ const HOOK_VARIABLES = {
   lockStatVanishes: "ACCOUNTS_PROXY_TEST_LOCK_STAT_VANISHES",
   listenUnassigned: "ACCOUNTS_PROXY_TEST_LISTEN_UNASSIGNED",
   accountsEdited: "ACCOUNTS_PROXY_TEST_ACCOUNTS_EDITED",
+  listenError: "ACCOUNTS_PROXY_TEST_LISTEN_ERROR",
 } as const;
 const PLATFORMS: readonly string[] = ["linux", "darwin", "win32"];
 
@@ -251,6 +255,7 @@ export function hooksFrom(env: Readonly<Record<string, string | undefined>>, sea
     lockStatVanishes: flag(HOOK_VARIABLES.lockStatVanishes),
     listenUnassigned: flag(HOOK_VARIABLES.listenUnassigned),
     accountsEdited: positive(HOOK_VARIABLES.accountsEdited, "writes"),
+    listenError: env[HOOK_VARIABLES.listenError],
   };
 }
 
@@ -278,6 +283,7 @@ export type ContainerOptions = {
   readonly seams: UpstreamSeams;
   /** The daemon's bind address: LOOPBACK_HOST (UNASSIGNED_TEST_HOST only through the hermetic hook). */
   readonly listenHost: string;
+  readonly listenError?: string | undefined;
   /**
    * How this program is started (the runtime and the entry script, behind `env ACCOUNTS_PROXY_HOME=<home>` when the data
    * directory is not the default one; plan 2026-10-29-14-38 S4): the base of the token command (rule O5).
@@ -663,7 +669,9 @@ export async function buildCli(options: ContainerOptions): Promise<{ readonly co
   });
   const { handler, errors, refresh, ports } = buildRoutes(graph, options.home, options.entry);
   const daemonUrl = `http://${LOOPBACK_HOST}:${graph.config.port}`;
-  const server = new NodeHttpServer(handler, { host: options.listenHost, port: graph.config.port, maxBodyBytes: MAX_BODY_BYTES }, errors);
+  const server = options.listenError === undefined
+    ? new NodeHttpServer(handler, { host: options.listenHost, port: graph.config.port, maxBodyBytes: MAX_BODY_BYTES }, errors)
+    : new FailingServer(options.listenHost, graph.config.port, options.listenError);
   const spend = new SpendReportService(new SpendLogReader(logsDirectoryOf(options.accounts.path)), () => graph.clock.now());
   const commands = proxyCommands(
     {
@@ -781,9 +789,26 @@ export async function main(argv: readonly string[]): Promise<number> {
     browser: new SystemBrowserLauncher(hooks.platform ?? process.platform),
     shutdown: new ProcessShutdownSignal(),
     listenHost: hooks.listenUnassigned ? UNASSIGNED_TEST_HOST : LOOPBACK_HOST,
+    listenError: hooks.listenError,
     lock: {
       options: { ...DEFAULT_LOCK_OPTIONS, timeoutMs: hooks.lockTimeoutMs ?? DEFAULT_LOCK_OPTIONS.timeoutMs },
       fs: hooks.lockStatVanishes ? vanishingStatFs(nodeFs) : nodeFs,
     },
   });
+}
+
+
+/** Test hook (ACCOUNTS_PROXY_TEST_ACCOUNTS_ERROR): a bind failure with the injected errno, so the pass-through side of the listen mapping is reachable in the e2e tier. */
+class FailingServer extends Server {
+  constructor(private readonly host: string, private readonly port: number, private readonly code: string) {
+    super();
+  }
+
+  start(): Promise<Listening> {
+    return Promise.reject(bindFailure(this.host, this.port, Object.assign(new Error("injected bind failure"), { code: this.code })));
+  }
+
+  stop(): Promise<void> {
+    return Promise.resolve();
+  }
 }
