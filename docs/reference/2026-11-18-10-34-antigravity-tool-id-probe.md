@@ -1,7 +1,7 @@
 # Antigravity tool-call ids: the 400 and the law
 
 Probe of 2026-11-18, plan step 8A.1 of
-[the pi compatibility plan](../plans/2026-11-15-23-52-pi-compatibility-plan.md) (amendment 5, § 2 and § 7). Cell:
+the pi compatibility plan (amendment 5, § 2 and § 7). Cell:
 `antigravity` × `google-generative-ai` (pi 1.5.2's Gemini API client).
 
 ## 1. The failing request and its 400

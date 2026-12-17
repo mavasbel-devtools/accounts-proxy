@@ -1,6 +1,6 @@
 # Project rename: inference-router → accounts-proxy (2026-10-16)
 
-[Plan amendment R](../plans/2026-10-16-00-08-model-catalog-docs-plan.md#5-amendment-r--project-rename-2026-10-16).
+Plan amendment R.
 The user asked on 2026-10-16 to rename everything, from the directory to every acronym, from `inference-router` to
 `accounts-proxy`, with `ap` as the prefix of the opencode provider ids. Decisions (all as recommended):
 

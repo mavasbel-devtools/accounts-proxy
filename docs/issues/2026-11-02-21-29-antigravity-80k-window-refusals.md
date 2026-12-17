@@ -50,4 +50,4 @@ Magic Context log of the shared OpenCode server: `/tmp/opencode2/magic-context/m
 
 ## Resolution
 
-Plan [2026-11-02-21-29-antigravity-real-context-window-plan.md](../plans/2026-11-02-21-29-antigravity-real-context-window-plan.md).
+Plan 2026-11-02-21-29-antigravity-real-context-window-plan.md.

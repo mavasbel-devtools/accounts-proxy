@@ -1,6 +1,6 @@
 # Gateway provider rules (P4.6): `openrouter`, `opencode`, `opencode-go`, `cheaper-inference`
 
-[Plan P4.6](../plans/2026-10-12-15-35-p46-gateway-providers-plan.md). Every rule cites its source. Specs are in
+Plan P4.6. Every rule cites its source. Specs are in
 `docs/reference/specs/` (fetched 2026-10-12, SHA-256 in `manifest.json`). Pinned sources:
 
 | Source | Commit | Git blob |

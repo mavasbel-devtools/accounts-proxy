@@ -1,6 +1,6 @@
 # Live validation of all seven providers (L0–L4): findings
 
-Plan: [2026-10-13-01-42 live validation](../plans/2026-10-13-01-42-live-validation-plan.md). Run on 2026-10-13 against
+Plan: 2026-10-13-01-42 live validation. Run on 2026-10-13 against
 the user's own accounts in `~/.local/share/inference-router/` (0700; every account file 0600). One request at a time,
 2 s apart. No provider answered 429 or 402.
 

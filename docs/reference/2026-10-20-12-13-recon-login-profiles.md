@@ -210,7 +210,7 @@ because its login detection failed before the record was written (fixed: 9.2 and
 
 ## 10. Antigravity keeps its sign-in across runs (2026-10-24)
 
-Supersedes 9.1's Antigravity row and the first residual of 9.4; plan [§26](../plans/2026-10-19-20-04-recon-mitm-capture-plan.md#26-amendment--antigravity-sign-in-persists-the-client-is-stopped-inside-the-sandbox-2026-10-24-1327).
+Supersedes 9.1's Antigravity row and the first residual of 9.4; plan §26.
 
 ### 10.1 Root cause
 

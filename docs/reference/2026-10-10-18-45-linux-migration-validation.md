@@ -55,4 +55,4 @@ Repo text that still names Windows paths (`git grep` for `C:\`, `AIML/`, `%TEMP%
 
 ## 6. Finding
 
-The router creates its data directory with the process umask (`mkdir` with `recursive: true` and no mode), which here gives 755. The credential files inside are 600, but the directory should be 700, as `~/.ssh` is. This is scheduled as a hardening item (plan [2026-10-10-18-45-continuation-plan.md](../plans/2026-10-10-18-45-continuation-plan.md), step 1).
+The router creates its data directory with the process umask (`mkdir` with `recursive: true` and no mode), which here gives 755. The credential files inside are 600, but the directory should be 700, as `~/.ssh` is. This is scheduled as a hardening item (plan 2026-10-10-18-45-continuation-plan.md, step 1).

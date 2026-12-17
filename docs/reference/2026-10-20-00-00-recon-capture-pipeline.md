@@ -1,6 +1,6 @@
 # Recon capture pipeline (R1–R2)
 
-Plan: [2026-10-19-20-04-recon-mitm-capture-plan.md](../plans/2026-10-19-20-04-recon-mitm-capture-plan.md) §6, §8, §16, §17
+Plan: 2026-10-19-20-04-recon-mitm-capture-plan.md §6, §8, §16, §17
 Phases: **R1 — capture core**, **R2 — workflow capture and connection identity**
 Measured: 2026-10-20 15:25
 

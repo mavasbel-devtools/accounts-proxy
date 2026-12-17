@@ -1,6 +1,6 @@
 # Model catalog and opencode configuration rules (plan 2026-10-16, C0–C4, C6)
 
-[Plan](../plans/2026-10-16-00-08-model-catalog-docs-plan.md). Every rule cites its source. Specs are in
+Plan. Every rule cites its source. Specs are in
 `docs/reference/specs/` (SHA-256 in `manifest.json`). opencode sources are vendored byte-identical in
 `packages/dialect-opencode/tests/reference/plugin-9b4ec5714d/` (`MANIFEST.json` lists the git blob of each file).
 
@@ -38,7 +38,7 @@
 | Provider | Fields | Source |
 |---|---|---|
 | `claude` | `capabilities.image_input`/`pdf_input` → input media (with text); `structured_outputs`; `thinking.supported` → reasoning; `effort.levels` → an effort option; `thinking.types.enabled` → a `budget_tokens` option with `min` 1024 | `anthropic-models-list.md` (`ModelCapabilities`); `anthropic-messages.md` (`budget_tokens` "Must be ≥1024") |
-| `antigravity` | text input, plus image (`supportsImages` or an `image/*` type), audio (`audio/*`), video (`supportsVideo` or `video/*`), pdf (`application/pdf`) from `supportedMimeTypes` entries marked `true`; `supportsThinking` → reasoning; `maxTokens` / `maxOutputTokens` → the context and output limits, verbatim (the 80k advertised-window clamp was retired 2026-11-02, [plan](../plans/2026-11-02-21-29-antigravity-real-context-window-plan.md)) | `tests/fixtures/captures/p0-live/e5/fetch-available-models.json` |
+| `antigravity` | text input, plus image (`supportsImages` or an `image/*` type), audio (`audio/*`), video (`supportsVideo` or `video/*`), pdf (`application/pdf`) from `supportedMimeTypes` entries marked `true`; `supportsThinking` → reasoning; `maxTokens` / `maxOutputTokens` → the context and output limits, verbatim (the 80k advertised-window clamp was retired 2026-11-02, plan) | `tests/fixtures/captures/p0-live/e5/fetch-available-models.json` |
 | `openai` | `description`; `input_modalities`; `supported_reasoning_levels[].effort` → an effort option | `tests/fixtures/captures/p0-live/l4/openai-models.json` |
 | `openrouter` | `description`; `knowledge_cutoff`; `architecture.input_modalities`/`output_modalities` (`file` is a document input: pdf); `supported_parameters` `tools`/`structured_outputs`/`temperature`/`reasoning`; `reasoning.supported_efforts` → an effort option; `pricing.prompt`/`completion`/`input_cache_read`/`input_cache_write` (USD per token) and `pricing.overrides[].min_prompt_tokens` → context tiers | `openrouter-models.md` ("Model object schema", `supported_parameters`); `openrouter-openapi.yaml` (`InputModality`; `file_data`/`filename: document.pdf` examples); `openrouter-models.json` |
 | `opencode`, `opencode-go` | the ids only; formats and every detail from the reference catalog | rule Z4; M4 |
@@ -61,6 +61,6 @@ again (version 2).
 ## Amendment 2026-10-16: project rename
 
 The project is now `accounts-proxy` ([project rename](2026-10-16-14-40-project-rename.md)). The rules above stand with the new names: the opencode provider
-ids are `ap-<provider>` and their names `Accounts Proxy · <name>` (O1; `AP · <name>` since [plan 2026-10-29-14-38](../plans/2026-10-29-14-38-self-contained-cache-plan.md) S5), the detailed list is `GET /proxy/v1/models`,
+ids are `ap-<provider>` and their names `Accounts Proxy · <name>` (O1; `AP · <name>` since plan 2026-10-29-14-38 S5), the detailed list is `GET /proxy/v1/models`,
 the headers are `x-proxy-lossy`, `x-proxy-dropped` and `x-proxy-models-source`, the token variable in the
 well-known manifest is `ACCOUNTS_PROXY_TOKEN` and its command `accounts-proxy token` (O5).

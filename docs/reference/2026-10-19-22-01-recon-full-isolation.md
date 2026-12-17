@@ -1,6 +1,6 @@
 # Recon facility: full isolation for the four reference clients
 
-Date: 2026-10-19 22:01 · Plan: [2026-10-19-20-04-recon-mitm-capture-plan.md](../plans/2026-10-19-20-04-recon-mitm-capture-plan.md) · R0 matrix:
+Date: 2026-10-19 22:01 · Plan: 2026-10-19-20-04-recon-mitm-capture-plan.md · R0 matrix:
 [2026-10-19-20-24-r0-recon-capability-matrix.md](2026-10-19-20-24-r0-recon-capability-matrix.md)
 
 This record states the isolation contract of `scripts/recon/`, the measured result for each client, and the deviations

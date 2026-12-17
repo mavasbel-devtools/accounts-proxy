@@ -1,6 +1,6 @@
 # OpenAI provider rules (Sign in with ChatGPT, ChatGPT plan usage)
 
-Completion plan v4 §3 step 1 ([plan](../plans/2026-10-11-22-11-completion-plan.md)). Every rule of the `openai`
+Completion plan v4 §3 step 1 (plan). Every rule of the `openai`
 provider is listed with its source. Specs are the official pages fetched into `docs/reference/specs/` on 2026-10-11
 (`scripts/evidence/fetch-specs.ts`, hashes in `specs/manifest.json`); `chatgpt.ts` is opencode's built-in plugin
 `packages/core/src/plugin/provider/chatgpt.ts` at commit `35ef229454`, vendored byte-identical under

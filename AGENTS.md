@@ -1,11 +1,7 @@
 # AGENTS.md — accounts-proxy laws (non-negotiable)
 
-Plan: [docs/plans/2026-10-06-00-23-inference-router-plan.md](docs/plans/2026-10-06-00-23-inference-router-plan.md),
-extended by [plan v4](docs/plans/2026-10-11-22-11-completion-plan.md) and
-[P4.6](docs/plans/2026-10-12-15-35-p46-gateway-providers-plan.md) (with amendment A, the OpenCode Console),
-[model catalog and docs](docs/plans/2026-10-16-00-08-model-catalog-docs-plan.md), [P6](docs/plans/2026-10-17-22-59-p6-live-results-plan.md)
-and [P7](docs/plans/2026-10-18-22-09-p7-documentation-sweep-plan.md) ·
-Research: [docs/research/2026-10-05-20-07-llm-router-from-auth-plugins.md](docs/research/2026-10-05-20-07-llm-router-from-auth-plugins.md)
+Architecture: [docs/architecture.md](docs/architecture.md) · Binding decisions, with dates and commits:
+[docs/decisions.md](docs/decisions.md)
 
 ## 1. What this is
 A local daemon on `127.0.0.1` that exposes the Anthropic Messages, OpenAI Chat Completions, OpenAI Responses and
@@ -24,7 +20,7 @@ through the real client's own transport (client relay): the client keeps authent
 the proxy substitutes the conversation at the outbound seam and takes the answer at the inbound seam, translating
 between the caller's format and the client's format. This supersedes the earlier no-translation clause, which
 held only after P5 was cancelled on 2026-10-14 and its translation-only code removed
-(decision D1-A, [model catalog and docs plan](docs/plans/2026-10-16-00-08-model-catalog-docs-plan.md)).
+(decision D1-A, model catalog and docs plan).
 
 ## 2. Architecture law (enforced by `tests/arch/architecture.test.ts`; part of `verify`)
 - **Workspaces.**
@@ -107,8 +103,8 @@ held only after P5 was cancelled on 2026-10-14 and its translation-only code rem
   endpoint polled every interval (+5 s after `slow_down`). `opencode` and `opencode-go` share one account, stored as
   `opencode`. Device tokens renew under the Phase H rules (single-use refresh tokens, Z18); a key never renews. The
   credential is checked by reading the workspace config (`GET /console/api/v2/config`), whose headers the requests carry.
-- **Own data** (amended by [plan 2026-10-26-23-32](docs/plans/2026-10-26-23-32-accounts-file-plan.md) and
-  [plan 2026-10-29-14-38](docs/plans/2026-10-29-14-38-self-contained-cache-plan.md)). All of the proxy's data lives in
+- **Own data** (amended by plan 2026-10-26-23-32 and
+  plan 2026-10-29-14-38). All of the proxy's data lives in
   `<repo>/.cache/` (0700, ignored by git; `ACCOUNTS_PROXY_HOME` overrides it, for tests): `proxy.yaml`, `token.json`,
   `state/`, `locks/`, `logs/`, the recon root `recon/` and the accounts file `accounts.json` (0600; the absolute path in
   `ACCOUNTS_PROXY_ACCOUNTS_FILE` overrides it). Nothing outside the repository is read or written by default. Every
@@ -136,7 +132,7 @@ held only after P5 was cancelled on 2026-10-14 and its translation-only code rem
   Subscription models carry no price. The opencode configuration (`GET /opencode/config.json`, `opencode-config`) uses
   opencode v2's `providers` schema, one `ap-<provider>` each, variants from opencode's own rules (none for
   Antigravity; an Antigravity model's limits are its catalog's `maxTokens` / `maxOutputTokens`, never clamped,
-  [plan 2026-11-02-21-29](docs/plans/2026-11-02-21-29-antigravity-real-context-window-plan.md)). `claude` and
+  plan 2026-11-02-21-29). `claude` and
   `openai` models carry opencode `compatibility` overrides that switch off what those cells refuse (thinking-prefix
   controls, per-message effort updates; rule O6, live C6). The pi configuration (`GET /pi/models.json`,
   `pi-config`) uses pi's `models.json` schema, one `ap-<provider>` each, every model with its own `api` and
@@ -145,11 +141,11 @@ held only after P5 was cancelled on 2026-10-14 and its translation-only code rem
   [Rules M1–M6, O1–O6](docs/reference/2026-10-16-01-38-model-catalog-rules.md). A fetched model list and the reference
   catalog are reused for `proxy.yaml` `modelListMaxAgeMinutes` (default 1440); `POST /proxy/v1/models/refresh` and
   `models --refresh` read them now, the latter through the running daemon when one listens
-  ([plan 2026-10-26](docs/plans/2026-10-26-08-06-model-list-refresh-plan.md) R1–R2). Every list, Antigravity's included, is
+  (plan 2026-10-26 R1–R2). Every list, Antigravity's included, is
   kept in memory and stored (`ModelListCacheBase`): `serve` fetches them all once at start, a read past the age or
   `MODEL_LIST_RETRY_MS` (60 s) after a failed fetch answers the kept list and fetches in the background, a failed fetch
   keeps the kept list, and every fetch logs its start and its outcome
-  ([plan 2026-10-28-13-40](docs/plans/2026-10-28-13-40-cached-model-lists-plan.md) M1–M6).
+  (plan 2026-10-28-13-40 M1–M6).
 - **Test seams.** `ACCOUNTS_PROXY_TEST_UPSTREAM_{CLAUDE_API,CLAUDE_OAUTH,ANTIGRAVITY_API,GOOGLE_OAUTH,OPENAI_API,
   OPENAI_AUTH,GATEWAYS}` repoint a provider's hosts for hermetic e2e only, and only to an `http://127.0.0.1:<port>`
   origin; any other value is fatal. `GATEWAYS` repoints every gateway host (OpenRouter, opencode.ai, Cheaper Inference)
@@ -205,7 +201,7 @@ held only after P5 was cancelled on 2026-10-14 and its translation-only code rem
   in a source file, a constant or lock name it states differs from the code, or its matrix differs from the README's.
 - **Links.** The docs lint (`scripts/gate/lint-docs.ts`) fails on a relative link to a missing file and on a
   `#fragment` that names no heading of the target Markdown file.
-- **Command help** (plan [2026-10-19-20-04](docs/plans/2026-10-19-20-04-recon-mitm-capture-plan.md) §24): both command
+- **Command help** (plan 2026-10-19-20-04 §24): both command
   lines (`bun run proxy`, `bun scripts/recon/cli.ts`) are trees of `CliCommand` / `CommandGroup` under a `CommandRoot`
   (`apps/proxy/src/adapters/inbound/cli/`). Every command and subcommand declares its help (usage, description,
   arguments, options with defaults, exit codes, environment, examples); `help <command>`, `<command> --help` and
@@ -223,7 +219,7 @@ held only after P5 was cancelled on 2026-10-14 and its translation-only code rem
   ([record](docs/reference/2026-10-16-14-40-project-rename.md)). No tracked path or live file carries a former name;
   historical records (dated docs, captures, vendored sources) keep the names of their time. Enforced by
   `tests/arch/legacy-names.test.ts`.
-- **Recon facility** (plan [2026-10-19-20-04](docs/plans/2026-10-19-20-04-recon-mitm-capture-plan.md) §15): every
+- **Recon facility** (plan 2026-10-19-20-04 §15): every
   reference client (opencode, Antigravity, Claude Code, Codex) runs only inside the bubblewrap profile sandbox
   (`scripts/recon/`). The operator's home is never bound; each profile owns `HOME`, the XDG tree, `/etc/machine-id`,
   `/etc/hostname`, `/etc/passwd`, `/etc/group` and its own per-run CA. The in-sandbox probe

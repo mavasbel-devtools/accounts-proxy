@@ -4,11 +4,11 @@ port: 4141
 providers:
   claude:
     enabled: true
-    # Required. Anthropic restricts subscription OAuth to its own apps; see docs/research §3.
+    # Required. Anthropic restricts subscription OAuth to its own apps; see docs/reference/2026-10-17-19-26-providers.md.
     acknowledgeTermsRisk: true
   antigravity:
     enabled: true
-    # Required. Google's Antigravity terms prohibit third-party access; see docs/research §3.
+    # Required. Google's Antigravity terms prohibit third-party access; see docs/reference/2026-10-17-19-26-providers.md.
     acknowledgeTermsRisk: true
   openai:
     enabled: true

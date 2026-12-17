@@ -1,6 +1,6 @@
 # Recon R5 gap report: the proxy's upstream requests against the real clients'
 
-Plan: [recon MITM capture plan §20](../plans/2026-10-19-20-04-recon-mitm-capture-plan.md#20-amendment--r5-parity-tool-and-first-gap-report-2026-10-21-2044).
+Plan: recon MITM capture plan §20.
 Capture ids are `<run>` + `seq`, as recorded in each capture's `index.json` and request record; the runs are in the
 operator's recon store (`~/.local/share/accounts-proxy/recon/runs/`), not in the repository.
 
@@ -440,7 +440,7 @@ Antigravity speaks the Cloud Code envelope itself; a Gemini client of the proxy 
 | 19 | body-extra | `/request/tools/0/functionDeclarations/+11` | — | `866 chars, sha256 3057395d3203: {"name":"search_web","description":"Performs a web search for a given query. Ret…` |
 | 20 | body-extra | `/request/tools/0/functionDeclarations/+12` | — | `2526 chars, sha256 7a6a96232dd5: {"name":"view_file","description":"View the contents of a file from the local fi…` |
 | 21 | body-extra | `/request/tools/0/functionDeclarations/+13` | — | `2619 chars, sha256 cf8bb0c2b91c: {"name":"write_to_file","description":"Use this tool to create new files. The fi…` |
-| 22 | body-missing | `/request/tools/1` | `3830 chars, sha256 688eba802269: {"functionDeclarations":[{"name":"browser_subagent","description":"Start a brows…` | — |
+| 22 | body-missing | `/request/tools/1` | `3830 chars, sha256 688eba802269: {"functionDeclarations":{"name":"browser_subagent","description":"Start a brows…` | — |
 | 23 | body-missing | `/request/tools/2` | `2029 chars, sha256 df8286237190: {"functionDeclarations":[{"name":"generate_image","description":"Generate an ima…` | — |
 | 24 | body-missing | `/request/tools/3` | `2487 chars, sha256 d00afe330d60: {"functionDeclarations":[{"name":"grep_search","description":"Use ripgrep to fin…` | — |
 | 25 | body-missing | `/request/tools/4` | `1265 chars, sha256 585fa926f204: {"functionDeclarations":[{"name":"list_dir","description":"List the contents of …` | — |
@@ -456,7 +456,7 @@ Antigravity speaks the Cloud Code envelope itself; a Gemini client of the proxy 
 
 ## 7. OpenCode v2.1.1 (`opencode` and `opencode-go` cells)
 
-Added 2026-10-22 (plan [§23](../plans/2026-10-19-20-04-recon-mitm-capture-plan.md#23-amendment--opencode-v211-parity-2026-10-22-2219)).
+Added 2026-10-22 (plan [§23).
 Recordings: `bun scripts/recon/cli.ts workflow opencode <turn|turn-tools|multiturn> --model=<provider>/<model>` in the
 opencode profile sandbox (isolation probe `clean`, guard `unchanged` on every run). One conversation per endpoint
 family is committed under `tests/fixtures/captures/recon-parity/opencode-2.1.1/` and replayed by `bun run verify`.
@@ -641,7 +641,7 @@ OpenCode with a provider pointed at the proxy sends the same request to the prox
 
 ## 8. OpenAI (opencode v2.1.1, ChatGPT sign-in)
 
-Added 2026-10-24 (plan [§25](../plans/2026-10-19-20-04-recon-mitm-capture-plan.md#25-amendment--openai-cell-parity-against-opencode-v211-2026-10-24-0147)).
+Added 2026-10-24 (plan §25).
 The reference client is opencode's own "Sign in with ChatGPT" (user decision of 2026-10-22, option A), signed in once
 inside the opencode recon profile (run `opencode/2026-10-24-06-07-06/login`). Recordings:
 `bun scripts/recon/cli.ts workflow opencode <turn|turn-tools|multiturn> --model=openai/gpt-6-luna` (isolation probe

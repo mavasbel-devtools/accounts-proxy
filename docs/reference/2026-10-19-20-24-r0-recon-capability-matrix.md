@@ -1,6 +1,6 @@
 # R0 — recon capture capability matrix
 
-Part of [recon plan](../plans/2026-10-19-20-04-recon-mitm-capture-plan.md) phase R0. Measured 2026-10-19 20:12–20:22
+Part of recon plan phase R0. Measured 2026-10-19 20:12–20:22
 on this machine; every claim below is backed by a capture under
 `tests/fixtures/captures/recon/<client>/<cell>/20261019-2022/` (schema `recon-run/0`, one JSON per request/response).
 
