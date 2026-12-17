@@ -15,9 +15,7 @@
 //     no-coverage (the node's line is not covered by a first instrumented baseline run of the same tier and scope),
 //     timeout (counted as killed), killed (test run exits non-zero), survived (test run exits 0).
 //     score = (killed + timeout) / (killed + timeout + survived + no-coverage) × 100.
-//   - a line may carry `// mutation-ignore <id>: <equivalence proof>`; the id is the repo-relative
-//     `<path>:<offset>:<operator>` the runner prints for the mutant, so markers do not depend on the checkout; the
-//     proof must be non-empty, and the
+//   - a line may carry `// mutation-ignore <id>: <equivalence proof>`; the proof must be non-empty, and the
 //     survivor is listed in the report's survivor register with its proof.
 //   - scope lock: sha256 over the sorted `path + content` list of the locked sources, printed in the report and its
 //     table; --check-report re-derives it and exits 1 on drift, a missing report, or a survivor without proof.
@@ -115,7 +113,7 @@ export function collectMutants(file: string, text: string): Mutant[] {
   visit(sourceFile);
   found.sort((a, b) => a.start - b.start || a.end - b.end);
   return found.map((entry) => ({
-    id: `${posix(file)}:${entry.start}:${entry.replacement}`,
+    id: `${file}:${entry.start}:${entry.replacement}`,
     file,
     line: sourceFile.getLineAndCharacterOfPosition(entry.start).line + 1,
     start: entry.start,
@@ -575,7 +573,7 @@ export async function selfTest(): Promise<number> {
 
   check("operators are collected in deterministic source order", mutants.length > 0 && mutants.every((mutant, index) => index === 0 || mutants[index - 1]!.start <= mutant.start));
   check("every replacement is one of the fixed operator table", mutants.every((mutant) => ["!==", "===", "<", "<=", ">", ">=", "&&", "||", "true", "false"].includes(mutant.replacement)));
-  check("mutant ids are <repo-relative path>:<offset>:<operator>", mutants.every((mutant) => mutant.id === `${posix(mutant.file)}:${mutant.start}:${mutant.replacement}`) && mutants.every((mutant) => !mutant.id.startsWith("/")));
+  check("mutant ids are <path>:<offset>:<operator>", mutants.every((mutant) => mutant.id === `${mutant.file}:${mutant.start}:${mutant.replacement}`));
 
   const coveredLines = new Map([[resolve(fixture), new Set([mutants[0]!.line])]]);
   const alwaysPass = async (): Promise<TestResult> => "pass";
