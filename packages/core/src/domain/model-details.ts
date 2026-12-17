@@ -63,6 +63,7 @@ export type ReferenceCatalog = ReadonlyMap<string, ReadonlyMap<string, Reference
 export const REFERENCE_PROVIDER: Readonly<Record<ProviderId, string | undefined>> = {
   claude: "anthropic",
   antigravity: "google",
+  "relay-agy": "google",
   openai: "openai",
   openrouter: "openrouter",
   opencode: "opencode",

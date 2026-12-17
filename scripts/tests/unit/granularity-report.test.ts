@@ -185,7 +185,10 @@ describe("granularity report", () => {
   });
 
   test("the plan's design parses to three features, seven use cases and the live matrix [feature=pi-config use-case=uc-pi-1 tier=unit polarity=positive]", () => {
-    expect(GRANULARITY_DESIGNS).toEqual(["docs/design/2026-11-15-23-52-pi-compatibility-product.md"]);
+    expect(GRANULARITY_DESIGNS).toEqual([
+      "docs/design/2026-11-15-23-52-pi-compatibility-product.md",
+      "docs/design/2026-12-13-19-51-relay-agy-feature.md",
+    ]);
     const design = parseDesign(readFileSync(join(repositoryRoot, GRANULARITY_DESIGNS[0]!), "utf8"));
     expect(design.features.map((f) => f.id)).toEqual(["pi-config", "pi-extension", "pi-inference"]);
     expect(design.features.flatMap((f) => f.useCases)).toEqual(["uc-pi-1", "uc-pi-2", "uc-pi-3", "uc-pi-4", "uc-pi-6", "uc-pi-5", "uc-pi-7"]);
@@ -202,5 +205,10 @@ describe("granularity report", () => {
       "cheaper-inference",
     ]);
     expect(design.dependencies.get("uc-pi-7")).toEqual(["none"]);
+
+    const relay = parseDesign(readFileSync(join(repositoryRoot, GRANULARITY_DESIGNS[1]!), "utf8"));
+    expect(relay.features.map((f) => f.id)).toEqual(["relay-agy-chat-turn"]);
+    expect(relay.features.flatMap((f) => f.useCases)).toEqual(["uc-gemini-turn", "uc-format-parity", "uc-untranslatable-refusal", "uc-no-account"]);
+    for (const uc of ["uc-gemini-turn", "uc-format-parity", "uc-untranslatable-refusal", "uc-no-account"]) expect(relay.dependencies.get(uc)).toEqual(["none"]);
   });
 });

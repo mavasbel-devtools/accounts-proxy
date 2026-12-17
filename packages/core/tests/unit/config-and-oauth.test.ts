@@ -28,6 +28,15 @@ describe("parseProxyConfig", () => {
     expect(() => parseProxyConfig({ providers: { openai: { enabled: true } } })).toThrow("enabled without acknowledgeTermsRisk: true");
   });
 
+  test("relay-agy is a subscription provider: enabled needs acknowledgeTermsRisk: true, acknowledged parses", () => {
+    expect(() => parseProxyConfig({ providers: { "relay-agy": { enabled: true } } })).toThrow("enabled without acknowledgeTermsRisk: true");
+    expect(() => parseProxyConfig({ providers: { "relay-agy": { enabled: true, acknowledgeTermsRisk: false } } })).toThrow(
+      "enabled without acknowledgeTermsRisk: true",
+    );
+    const config = parseProxyConfig({ providers: { "relay-agy": { enabled: true, acknowledgeTermsRisk: true } } });
+    expect(enabledProviders(config)).toEqual(["relay-agy"]);
+  });
+
   test("logs: usage on, 15 days, 100 MB, 500 MB total by default; each key read (plan 2026-10-27-23-29 L4, plan 2026-11-01-17-27)", () => {
     expect(DEFAULT_CONFIG.logs).toEqual({ usage: true, retentionDays: 15, maxFileMegabytes: 100, maxTotalMegabytes: 500 });
     expect(parseProxyConfig({}).logs).toEqual({ usage: true, retentionDays: 15, maxFileMegabytes: 100, maxTotalMegabytes: 500 });

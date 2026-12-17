@@ -10,6 +10,10 @@ providers:
     enabled: true
     # Required. Google's Antigravity terms prohibit third-party access; see docs/reference/2026-10-17-19-26-providers.md.
     acknowledgeTermsRisk: true
+  relay-agy:
+    enabled: true
+    # Required. The agy relay uses the same Google Antigravity account and terms; see docs/research §3.
+    acknowledgeTermsRisk: true
   openai:
     enabled: true
     # Required. ChatGPT plan usage is documented for open-source, locally hosted apps; see

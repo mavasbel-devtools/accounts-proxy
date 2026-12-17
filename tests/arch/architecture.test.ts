@@ -219,6 +219,7 @@ describe("architecture law", () => {
       "@accounts-proxy/provider-openai",
       "@accounts-proxy/provider-opencode",
       "@accounts-proxy/provider-openrouter",
+      "@accounts-proxy/provider-relay-agy",
       "@accounts-proxy/proxy",
       "@accounts-proxy/scripts",
       "@accounts-proxy/test-support",

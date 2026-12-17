@@ -25,6 +25,7 @@
     "@accounts-proxy/provider-openai": "workspace:*",
     "@accounts-proxy/provider-opencode": "workspace:*",
     "@accounts-proxy/provider-openrouter": "workspace:*",
+    "@accounts-proxy/provider-relay-agy": "workspace:*",
     "winston": "3.19.0",
     "winston-daily-rotate-file": "5.0.0"
   },

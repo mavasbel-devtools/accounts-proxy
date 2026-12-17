@@ -3,10 +3,14 @@
 //   coverage — the same set under istanbul instrumentation, then the 100% + completeness gate
 //   e2e      — every workspace's tests/e2e (daemons inherit ACCOUNTS_PROXY_E2E_COVERAGE_DIR), then the gate
 //   live     — every workspace's tests/live with ACCOUNTS_PROXY_LIVE=1 (real accounts; never part of verify)
-// Options: --workspace <packages/x|apps/x> scopes unit/coverage to one workspace (development aid, not the gate).
+// Options:
+//   --workspace <packages/x|apps/x>  scopes unit/coverage to one workspace (development aid, not the gate).
+//   --match <pattern>                e2e only: passes the pattern to bun test, so only test files whose path matches
+//                                    run (for example `e2e --match relay-agy`). A subset run skips the coverage gate;
+//                                    the unscoped e2e run stays the gate.
 // Exit codes: 0 pass, 1 fail, 3 incomplete (the tier has no test files yet — reported, never treated as a pass).
 import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { loadMaps, report, scopeMap } from "@accounts-proxy/scripts/gate/coverage-report.ts";
 import { applyDeferrals, E2E_DEFERRED } from "@accounts-proxy/scripts/gate/e2e-deferred.ts";
 import { repositoryRoot } from "@accounts-proxy/scripts/gate/instrument.ts";
@@ -20,6 +24,21 @@ function containsTests(dir: string): boolean {
     const full = join(dir, entry);
     return statSync(full).isDirectory() ? containsTests(full) : entry.endsWith(".test.ts");
   });
+}
+
+/** Every `.test.ts` file under the given directories (recursive). */
+export function testFiles(dirs: readonly string[]): string[] {
+  const found: string[] = [];
+  const walk = (dir: string): void => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir)) {
+      const full = join(dir, entry);
+      if (statSync(full).isDirectory()) walk(full);
+      else if (entry.endsWith(".test.ts")) found.push(full);
+    }
+  };
+  for (const dir of dirs) walk(dir);
+  return found;
 }
 
 export function tierDirectories(tiers: readonly string[], includeRoot: boolean): string[] {
@@ -51,7 +70,7 @@ function gate(files: string[], outputDirectory: string, label: string): number {
   return failures.length === 0 ? 0 : 1;
 }
 
-async function main(mode: string | undefined, workspace: string | undefined): Promise<number> {
+async function main(mode: string | undefined, workspace: string | undefined, match: string | undefined): Promise<number> {
   const coverageRoot = join(repositoryRoot, "coverage");
   const scoped = (tiers: string[]) =>
     workspace === undefined
@@ -88,8 +107,22 @@ async function main(mode: string | undefined, workspace: string | undefined): Pr
     // E2E tests spawn real processes (logins and daemons): their one shared 120 s timeout applies both to Bun and to
     // every suite's default. Two workers leave CPU for the spawned daemons on a loaded host; their unique port claims
     // still make the runs hermetic.
-    const code = await bunTest(["--timeout", String(E2E_TEST_TIMEOUT_MS), "--parallel=2", ...dirs], { ACCOUNTS_PROXY_E2E_COVERAGE_DIR: rawDir });
+    // --match selects test files by path (the subset run); without it every e2e file runs (the gate).
+    // Match on the repository-relative path: an absolute path may carry the worktree's own name (feat-relay-agy).
+    const selected = match === undefined
+      ? dirs
+      : testFiles(dirs).filter((file) => relative(repositoryRoot, file).split(sep).join("/").includes(match));
+    if (selected.length === 0) {
+      console.error(`E2E --match ${match}: no test file path matches`);
+      return 1;
+    }
+    const args = ["--timeout", String(E2E_TEST_TIMEOUT_MS), "--parallel=2", ...selected];
+    const code = await bunTest(args, { ACCOUNTS_PROXY_E2E_COVERAGE_DIR: rawDir });
     if (code !== 0) return code;
+    if (match !== undefined) {
+      console.log(`e2e --match ${match}: ${selected.length} file(s) PASS (coverage gate skipped; the unscoped e2e run is the gate)`);
+      return 0;
+    }
     const files = existsSync(rawDir) ? readdirSync(rawDir).map((f) => join(rawDir, f)) : [];
     if (files.length === 0) {
       console.error("COVERAGE GATE FAIL — e2e daemons wrote no coverage files");
@@ -111,11 +144,14 @@ async function main(mode: string | undefined, workspace: string | undefined): Pr
     }
     return bunTest(dirs, { ACCOUNTS_PROXY_LIVE: "1" });
   }
-  console.error("usage: run-tests.ts <unit|coverage|e2e|live>");
+  console.error("usage: run-tests.ts <unit|coverage|e2e|live> [--workspace <packages/x|apps/x>] [--match <pattern>]");
   return 2;
 }
 
 if (import.meta.main) {
-  const at = process.argv.indexOf("--workspace");
-  process.exit(await main(process.argv[2], at > 0 ? process.argv[at + 1] : undefined));
+  const valueAfter = (flag: string): string | undefined => {
+    const at = process.argv.indexOf(flag);
+    return at > 0 ? process.argv[at + 1] : undefined;
+  };
+  process.exit(await main(process.argv[2], valueAfter("--workspace"), valueAfter("--match")));
 }

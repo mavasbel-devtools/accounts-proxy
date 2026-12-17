@@ -143,9 +143,13 @@ export async function makeHome(yaml: string = BOTH_PROVIDERS, port?: number): Pr
   writeFileSync(join(dir, "proxy.yaml"), `port: ${chosen}\n${yaml}`);
   const bin = join(dir, "bin");
   mkdirSync(bin);
-  const opener = join(bin, "xdg-open");
-  writeFileSync(opener, `#!/bin/sh\nexec "${process.execPath}" "${join(import.meta.dir, "fake-browser.ts")}" "$1"\n`);
-  chmodSync(opener, 0o755);
+  // Both names: the launcher calls `open` on darwin and `xdg-open` elsewhere (browser-launcher.ts).
+  const openerSource = `#!/bin/sh\nexec "${process.execPath}" "${join(import.meta.dir, "fake-browser.ts")}" "$1"\n`;
+  for (const name of ["xdg-open", "open"]) {
+    const opener = join(bin, name);
+    writeFileSync(opener, openerSource);
+    chmodSync(opener, 0o755);
+  }
   return { dir, port: chosen, browserLog: join(dir, "browser.log"), bin };
 }
 
@@ -162,8 +166,18 @@ function environment(home: Home, extra: Record<string, string>): Record<string, 
   return merged;
 }
 
-function spawnProxy(home: Home, argv: readonly string[], env: Record<string, string>) {
-  return Bun.spawn([process.execPath, "--preload", PRELOAD, ENTRY, ...argv], { cwd: repo, env: environment(home, env), stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+/**
+ * Spawns one child of the real entry (the coverage-instrumented daemon). `entry` is overridable so the mutation
+ * runner's self-test can prove that a child of this harness loads a mutant's source; every proxy call uses the entry.
+ *
+ * `ACCOUNTS_PROXY_MUTATION_PRELOAD` (scripts/gate/mutation.ts, A15): the runner's generated remap preload. When it is
+ * set, the child gets it before the coverage preload, so the mutated source is served instead of the file on disk
+ * (the first matching Bun onLoad wins). Unset, the argv is exactly as before.
+ */
+export function spawnProxy(home: Home, argv: readonly string[], env: Record<string, string>, entry: string = ENTRY) {
+  const mutationPreload = process.env["ACCOUNTS_PROXY_MUTATION_PRELOAD"];
+  const preloads = (mutationPreload === undefined ? [] : ["--preload", mutationPreload]).concat(["--preload", PRELOAD]);
+  return Bun.spawn([process.execPath, ...preloads, entry, ...argv], { cwd: repo, env: environment(home, env), stdin: "pipe", stdout: "pipe", stderr: "pipe" });
 }
 
 /** One CLI command to completion; `input` is written to stdin when given (the paste-code prompt). */

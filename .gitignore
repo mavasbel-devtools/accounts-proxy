@@ -3,6 +3,7 @@ coverage/
 dist/
 .env
 *.log
+!packages/provider-relay-agy/tests/fixtures/measured/*.log
 docs/temp/*
 !docs/temp/.gitkeep
 .cortexkit/

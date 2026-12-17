@@ -42,6 +42,7 @@ describe("OpencodeConfigCodec.config", () => {
           model("opencode", "unknown-format", { aiSdkPackage: "@ai-sdk/unknown" }),
         ]),
         catalog("antigravity", [model("antigravity", "gemini-x", { formats: ["gemini"], toolCall: true, reasoningOptions: [{ type: "effort", values: ["low"] }] })]),
+        catalog("relay-agy", [model("relay-agy", "gemini-x", { formats: ["gemini"], toolCall: true, maxOutputTokens: 65_536, reasoningOptions: [{ type: "effort", values: ["low", "high"] }] })]),
         catalog("openai", [model("openai", "gpt-x", { formats: ["openai-responses"], reasoningOptions: [{ type: "effort", values: ["low"] }] })]),
         catalog("cheaper-inference", [], { source: "unavailable", error: { code: "provider_auth_required", message: "x" } }),
       ],
@@ -49,7 +50,7 @@ describe("OpencodeConfigCodec.config", () => {
     );
     expect(validate(schema, doc)).toEqual([]);
     const providers = doc["providers"] as Record<string, { name: string; settings: object; headers?: object; models: Record<string, Record<string, unknown>> }>;
-    expect(Object.keys(providers)).toEqual(["ap-claude", "ap-openrouter", "ap-opencode", "ap-antigravity", "ap-openai"]);
+    expect(Object.keys(providers)).toEqual(["ap-claude", "ap-openrouter", "ap-opencode", "ap-antigravity", "ap-relay-agy", "ap-openai"]);
     expect(providers["ap-claude"]!.name).toBe("AP · Claude");
     expect(providers["ap-claude"]!.settings).toEqual({ apiKey: "{env:ACCOUNTS_PROXY_TOKEN}" });
     expect(providers["ap-claude"]!.models["claude-opus-6"]).toEqual({
@@ -84,6 +85,17 @@ describe("OpencodeConfigCodec.config", () => {
     // Plugin law 1: the Antigravity thinking budget is the catalog's, so no variant.
     expect(providers["ap-antigravity"]!.models["gemini-x"]!["variants"]).toEqual([]);
     expect(providers["ap-antigravity"]!.models["gemini-x"]!["capabilities"]).toEqual({ tools: true });
+    // relay-agy carries the same catalog-exact budget: an effort option would never reach the upstream, so no variant.
+    expect(providers["ap-relay-agy"]!.name).toBe("AP · relay-agy");
+    expect(providers["ap-relay-agy"]!.models["gemini-x"]).toEqual({
+      modelID: "relay-agy/gemini-x",
+      name: "gemini-x",
+      package: "@opencode/ai/providers/google",
+      settings: { baseURL: "http://127.0.0.1:4141/gemini/v1beta" },
+      capabilities: { tools: true },
+      limit: { output: 65_536 },
+      variants: [],
+    });
     expect(providers["ap-openai"]!.headers).toEqual({ "x-proxy-lossy": "1" });
     expect(providers["ap-openai"]!.models["gpt-x"]!["compatibility"]).toEqual({ supportsEffortUpdates: false });
     expect(opencode["chat"]!["compatibility"]).toBeUndefined();
@@ -94,7 +106,21 @@ describe("OpencodeConfigCodec.config", () => {
   test("the schema check catches a wrong document; names and ids", () => {
     expect(validate(schema, { providers: { x: { models: { m: { limit: { context: "1" }, nope: 1 } } } } })).toEqual(["$.providers.x.models.m.limit.context: expected integer, got string", "$.providers.x.models.m.nope: not allowed"]);
     expect(opencodeProviderId("opencode-go")).toBe("ap-opencode-go");
-    expect(Object.keys(PROVIDER_DISPLAY_NAMES)).toHaveLength(7);
+    expect(Object.keys(PROVIDER_DISPLAY_NAMES)).toHaveLength(8);
+  });
+
+  test("exactly one ap-relay-agy entry per catalog model", () => {
+    const relayModels = [
+      model("relay-agy", "gemini-3.5-pro", { formats: ["gemini"], maxOutputTokens: 65_536, reasoningOptions: [{ type: "effort", values: ["low", "high"] }] }),
+      model("relay-agy", "gemini-3.5-flash", { formats: ["gemini"] }),
+      model("relay-agy", "no-format", { formats: [] }),
+    ];
+    const doc = codec.config([catalog("relay-agy", relayModels)], AT);
+    const provider = (doc["providers"] as Record<string, { name: string; models: Record<string, unknown> }>)["ap-relay-agy"]!;
+    expect(provider.name).toBe("AP · relay-agy");
+    // One entry per routable catalog model; the model with no format is left out (nothing to route).
+    expect(Object.keys(provider.models)).toEqual(["gemini-3.5-pro", "gemini-3.5-flash"]);
+    for (const id of Object.keys(provider.models)) expect(provider.models[id]).toHaveProperty("variants", []);
   });
 });
 

@@ -36,9 +36,10 @@ describe("json", () => {
 
 describe("models", () => {
   test("provider ids", () => {
-    expect(PROVIDER_IDS).toEqual(["claude", "antigravity", "openai", "openrouter", "opencode", "opencode-go", "cheaper-inference"]);
-    expect(SUBSCRIPTION_PROVIDERS).toEqual(["claude", "antigravity", "openai"]);
+    expect(PROVIDER_IDS).toEqual(["claude", "antigravity", "openai", "openrouter", "opencode", "opencode-go", "cheaper-inference", "relay-agy"]);
+    expect(SUBSCRIPTION_PROVIDERS).toEqual(["claude", "antigravity", "openai", "relay-agy"]);
     expect(isProviderId("antigravity")).toBe(true);
+    expect(isProviderId("relay-agy")).toBe(true);
     expect(isProviderId("cheaper")).toBe(false);
   });
   test("modelFormats: the model's own formats, else the catalog's", () => {
@@ -94,6 +95,9 @@ describe("errors", () => {
     expect(new ProviderAuthRequiredError("antigravity", "no account").message).toContain("accounts-proxy login antigravity");
     expect(new ProviderDisabledError("claude").message).toBe("claude is disabled; enable it with acknowledgeTermsRisk: true in proxy.yaml");
     expect(new ProviderDisabledError("openrouter").message).toBe("openrouter is disabled; enable it with enabled: true in proxy.yaml");
+    expect(new ProviderDisabledError("relay-agy", "no active Google account; run `accounts-proxy login antigravity`").message).toBe(
+      "relay-agy: no active Google account; run `accounts-proxy login antigravity`",
+    );
     expect(new QuotaExhaustedError("antigravity", "x", 30).retryAfterSeconds).toBe(30);
     expect(new QuotaExhaustedError("antigravity", "x").retryAfterSeconds).toBeUndefined();
     expect(new UpstreamError("antigravity", 500, "e".repeat(600)).message.length).toBeLessThan(560);

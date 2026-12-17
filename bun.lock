@@ -48,6 +48,7 @@
         "@accounts-proxy/provider-openai": "workspace:*",
         "@accounts-proxy/provider-opencode": "workspace:*",
         "@accounts-proxy/provider-openrouter": "workspace:*",
+        "@accounts-proxy/provider-relay-agy": "workspace:*",
         "winston": "3.19.0",
         "winston-daily-rotate-file": "5.0.0",
       },
@@ -177,6 +178,17 @@
         "@accounts-proxy/test-support": "workspace:*",
       },
     },
+    "packages/provider-relay-agy": {
+      "name": "@accounts-proxy/provider-relay-agy",
+      "version": "0.1.0",
+      "dependencies": {
+        "@accounts-proxy/core": "workspace:*",
+        "@accounts-proxy/provider-antigravity": "workspace:*",
+      },
+      "devDependencies": {
+        "@accounts-proxy/test-support": "workspace:*",
+      },
+    },
     "scripts": {
       "name": "@accounts-proxy/scripts",
       "version": "0.1.0",
@@ -234,6 +246,8 @@
     "@accounts-proxy/provider-opencode": ["@accounts-proxy/provider-opencode@workspace:packages/provider-opencode"],
 
     "@accounts-proxy/provider-openrouter": ["@accounts-proxy/provider-openrouter@workspace:packages/provider-openrouter"],
+
+    "@accounts-proxy/provider-relay-agy": ["@accounts-proxy/provider-relay-agy@workspace:packages/provider-relay-agy"],
 
     "@accounts-proxy/proxy": ["@accounts-proxy/proxy@workspace:apps/proxy"],
 

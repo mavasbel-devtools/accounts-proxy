@@ -1,0 +1,18 @@
+{
+  "name": "@accounts-proxy/provider-relay-agy",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "relay-agy provider: ported agy parts as pure domain, provider-internal ports and outbound adapters.",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@accounts-proxy/core": "workspace:*",
+    "@accounts-proxy/provider-antigravity": "workspace:*"
+  },
+  "devDependencies": {
+    "@accounts-proxy/test-support": "workspace:*"
+  }
+}
