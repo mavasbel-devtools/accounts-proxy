@@ -31,7 +31,7 @@ describe("configuration", () => {
     ["a port that is not a number", "port: x\n", "port must be an integer 1-65535"],
     ["a port out of range", "port: 70000\n", "port must be an integer 1-65535"],
     ["providers as a list", "providers: []\n", "providers must be a mapping"],
-    ["an unknown provider", "providers:\n  anthropic: {}\n", "unknown provider anthropic (known: claude, antigravity, openai, openrouter, opencode, opencode-go, cheaper-inference)"],
+    ["an unknown provider", "providers:\n  anthropic: {}\n", "unknown provider anthropic (known: claude, antigravity, openai, openrouter, opencode, opencode-go, cheaper-inference, relay-agy)"],
     ["a provider that is not a mapping", "providers:\n  claude: 1\n", "providers.claude must be a mapping"],
     ["aliases as a list", "aliases: []\n", "aliases must be a mapping"],
     ["an alias that is not a string", "aliases:\n  fast: 1\n", "aliases.fast must be a <provider>/<model> string"],

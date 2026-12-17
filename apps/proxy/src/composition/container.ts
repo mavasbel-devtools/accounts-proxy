@@ -75,6 +75,11 @@ import { OpenRouterKeyLogin } from "@accounts-proxy/provider-openrouter/adapters
 import { OpenRouterQuota } from "@accounts-proxy/provider-openrouter/adapters/outbound/openrouter-quota.ts";
 import { OPENROUTER_BUILTIN } from "@accounts-proxy/provider-openrouter/domain/builtin-models.ts";
 import { AUTH_URL as OPENROUTER_AUTH_URL, OPENROUTER_SPEC } from "@accounts-proxy/provider-openrouter/domain/openrouter.ts";
+import { RelayAgyCatalog, RelayAgyModelList } from "@accounts-proxy/provider-relay-agy/adapters/outbound/relay-agy-catalog.ts";
+import { RelayAgyProvider } from "@accounts-proxy/provider-relay-agy/adapters/outbound/relay-agy-provider.ts";
+import { RelayAgySignatureStore } from "@accounts-proxy/provider-relay-agy/adapters/outbound/relay-agy-signature.ts";
+import { RelayAgyUpstream } from "@accounts-proxy/provider-relay-agy/adapters/outbound/relay-agy-upstream.ts";
+import type { RelayAgyCatalogPort, RelayAgyUpstreamPort } from "@accounts-proxy/provider-relay-agy/ports/outbound/relay-agy.ts";
 import { CommandLineDriver } from "@accounts-proxy/proxy/adapters/inbound/cli/command-line-driver.ts";
 import { PROGRAM } from "@accounts-proxy/proxy/adapters/inbound/cli/commands/arguments.ts";
 import { type CliCommand, CommandRoot, type Writer } from "@accounts-proxy/proxy/adapters/inbound/cli/command.ts";
@@ -370,6 +375,15 @@ export type OpenAIGraph = {
   readonly catalog: OpenAICatalogPort;
   readonly provider: ProviderPort;
 };
+/** relay-agy (plan 2026-12-13-19-51): the ported seams over the shared Google account. */
+export type RelayAgyGraph = {
+  readonly api: AntigravityApiPort;
+  readonly session: AntigravitySessionPort;
+  readonly state: AntigravityStatePort;
+  readonly catalog: RelayAgyCatalogPort;
+  readonly upstream: RelayAgyUpstreamPort;
+  readonly provider: ProviderPort;
+};
 /**
  * A gateway (plan P4.6): logins by key (`keyLogin`, every gateway), browser (`oauth`) or device code (`device`, the OpenCode
  * Console, amendment A); `console`: the OpenCode Console API and the session shared by opencode and opencode-go.
@@ -399,6 +413,7 @@ export type ProviderGraph = {
   readonly claude?: ClaudeGraph;
   readonly antigravity?: AntigravityGraph;
   readonly openai?: OpenAIGraph;
+  readonly relayAgy?: RelayAgyGraph;
   readonly gateways: readonly GatewayGraph[];
   /** The reference model catalog (plan 2026-10-16 rule M4), shared by the OpenCode catalogs and the detailed list. */
   readonly reference: ModelReferencePort;
@@ -486,6 +501,7 @@ export async function buildGraph(options: GraphOptions): Promise<ProviderGraph> 
   }
   const reference = new ModelReferenceCatalog(referenceList);
   const openai = enabled.includes("openai") ? wireOpenAI({ seams, transport, store, state, random, clock, lock, logger, reference }) : undefined;
+  const relayAgy = enabled.includes("relay-agy") ? wireRelayAgy({ antigravity, seams, transport, store, state, clock, timer, random, lock, logger, maxAgeMs, modelLists }) : undefined;
   const gateways = buildGateways({ enabled, seams, transport, store, state, clock, lock, logger, hash: new NodeHash(), reference, maxAgeMs, modelLists });
   return {
     config,
@@ -503,6 +519,7 @@ export async function buildGraph(options: GraphOptions): Promise<ProviderGraph> 
     ...(claude ? { claude } : {}),
     ...(antigravity ? { antigravity } : {}),
     ...(openai ? { openai } : {}),
+    ...(relayAgy ? { relayAgy } : {}),
     ...(exchangeLog ? { exchangeLog } : {}),
     console: mirror,
     closeLogs: async () => {
@@ -534,6 +551,52 @@ function wireOpenAI(deps: OpenAIDeps): OpenAIGraph {
   const session = new OpenAISession(store, oauth, lock, clock, logger);
   const catalog = new OpenAICatalog(reference);
   return { oauth, session, identity, catalog, provider: new OpenAIProvider(session, catalog, identity, transport, new ZstdContentEncoder(), logger, apiBase) };
+}
+
+type RelayAgyDeps = {
+  /** The wired antigravity graph when that provider is enabled: relay-agy shares its session, API client and state. */
+  readonly antigravity: AntigravityGraph | undefined;
+  readonly seams: UpstreamSeams;
+  readonly transport: HttpTransportPort;
+  readonly store: CredentialStorePort;
+  readonly state: FileKeyValueStore;
+  readonly clock: ClockPort;
+  readonly timer: TimerPort;
+  readonly random: RandomPort;
+  readonly lock: FileLock;
+  readonly logger: LoggerPort;
+  readonly maxAgeMs: number;
+  readonly modelLists: ModelListCachePort<unknown>[];
+};
+
+/**
+ * relay-agy (plan 2026-12-13-19-51 step 6): the ported seams over the shared Google account. The session, API client
+ * and per-install state are the antigravity ones when it is enabled (one renewer, one account); otherwise they are
+ * built here over the same accounts file, so a relay-agy-only configuration still refuses fast with 503 until the
+ * account exists. The list keeps its own cache key.
+ */
+function wireRelayAgy(deps: RelayAgyDeps): RelayAgyGraph {
+  const { antigravity, seams, transport, store, state, clock, timer, random, lock, logger, maxAgeMs, modelLists } = deps;
+  const api = antigravity?.api ?? new AntigravityApiClient(transport, logger, seams.antigravityApi ?? DAILY_HOST, onOrigin(USERINFO_URL, seams.googleOAuth));
+  const session =
+    antigravity?.session ??
+    new AntigravitySession(
+      store,
+      new GoogleOAuthClient(transport, api, clock, random, logger, {
+        authorizeUrl: onOrigin(GOOGLE_ENDPOINTS.authorizeUrl, seams.googleOAuth),
+        tokenUrl: onOrigin(GOOGLE_ENDPOINTS.tokenUrl, seams.googleOAuth),
+      }),
+      lock,
+      clock,
+      logger,
+    );
+  const relayState = antigravity?.state ?? new AntigravityState(state, random);
+  const list = new RelayAgyModelList(api, session, state, clock, logger, maxAgeMs);
+  modelLists.push(list);
+  const catalog = new RelayAgyCatalog(list, store);
+  const signatures = new RelayAgySignatureStore(relayState);
+  const upstream = new RelayAgyUpstream(api, session, relayState, random, clock, timer, logger);
+  return { api, session, state: relayState, catalog, upstream, provider: new RelayAgyProvider(catalog, upstream, signatures, clock, logger) };
 }
 
 type GatewayDeps = {
@@ -607,7 +670,7 @@ export type Routes = {
 
 export function buildRoutes(graph: ProviderGraph, home: string, entry: readonly string[]): Routes {
   const providers: ProviderPort[] = [];
-  for (const wired of [graph.claude, graph.antigravity, graph.openai]) if (wired !== undefined) providers.push(wired.provider);
+  for (const wired of [graph.claude, graph.antigravity, graph.openai, graph.relayAgy]) if (wired !== undefined) providers.push(wired.provider);
   for (const gateway of graph.gateways) providers.push(gateway.provider);
   const access = new AccessService(new FileProxyTokenStore(home, graph.lock), graph.random, new NodeHash());
   const models = new ListModelsService(providers);

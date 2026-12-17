@@ -4,7 +4,10 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { repositoryRoot } from "@accounts-proxy/scripts/gate/instrument.ts";
 
-export const GRANULARITY_DESIGNS = ["docs/design/2026-11-15-23-52-pi-compatibility-product.md"];
+export const GRANULARITY_DESIGNS = [
+  "docs/design/2026-11-15-23-52-pi-compatibility-product.md",
+  "docs/design/2026-12-13-19-51-relay-agy-feature.md",
+];
 
 export const KNOWN_TIERS = ["unit", "component", "e2e", "live"] as const;
 

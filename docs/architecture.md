@@ -16,6 +16,7 @@ are in [AGENTS.md](../AGENTS.md); the routes, fields and per-provider behaviour 
 | `@accounts-proxy/dialect-pi` | `packages/dialect-pi` | the pi `models.json` document, the pi well-known manifest and pi's thinking rules |
 | `@accounts-proxy/provider-claude` | `packages/provider-claude` | the `claude` subscription provider: OAuth, session renewal, request envelope, native Messages and count-tokens cells |
 | `@accounts-proxy/provider-antigravity` | `packages/provider-antigravity` | the `antigravity` provider: Google OAuth, Cloud Code Assist envelope, Gemini and Messages cells, trajectory state, quota |
+| `@accounts-proxy/provider-relay-agy` | `packages/provider-relay-agy` | the `relay-agy` provider: the shared Google account's client relay — trajectory snapshot, one 401 rotation, geo-gate retries, the Cloud Code Assist envelope, the translated turn |
 | `@accounts-proxy/provider-openai` | `packages/provider-openai` | the `openai` provider: ChatGPT-plan OAuth with ID-token verification, Responses cell, zstd request bodies |
 | `@accounts-proxy/provider-gateway` | `packages/provider-gateway` | the shared base for API-key gateways: key session, catalog, provider, key login |
 | `@accounts-proxy/provider-openrouter` | `packages/provider-openrouter` | the `openrouter` gateway: PKCE browser login, key login, catalog, quota |
@@ -109,6 +110,7 @@ abstractions) and `adapters/outbound/` (the implementations).
 | `provider-claude` | `claude-oauth-client.ts`, `claude-session.ts`, `claude-identity.ts`, `claude-catalog.ts`, `claude-subscription-provider.ts` | Claude subscription OAuth, token renewal under a lock, the identity envelope, the Messages and count-tokens cells, the model list |
 | `provider-antigravity` | `google-oauth-client.ts`, `antigravity-api-client.ts`, `antigravity-session.ts`, `antigravity-state.ts`, `antigravity-runner.ts`, `antigravity-native.ts`, `antigravity-catalog.ts`, `antigravity-quota.ts`, `antigravity-provider.ts`, `with-active.ts` | Google OAuth, the Cloud Code Assist envelope, the Gemini and Messages cells, trajectory and thought-signature state, quota reporting |
 | `provider-openai` | `openai-oauth-client.ts`, `jwks-id-token-verifier.ts`, `openai-session.ts`, `openai-identity.ts`, `openai-catalog.ts`, `openai-provider.ts` | ChatGPT-plan OAuth with a signed ID token, the Responses cell, zstd request bodies |
+| `provider-relay-agy` | `relay-agy-upstream.ts`, `relay-agy-provider.ts`, `relay-agy-catalog.ts`, `relay-agy-signature.ts` | the client relay: the ported trajectory, envelope, alias and translation rules in `domain/`, the upstream generation through the `antigravity` session and API client, the model list, the thought-signature capture and replay |
 | `provider-gateway` | `gateway-key-session.ts`, `gateway-catalog.ts`, `gateway-provider.ts`, `gateway-key-login.ts` | the shared gateway base: one key per gateway, the vendor's model list, the vendor's cells, key login |
 | `provider-openrouter` | `openrouter-oauth-client.ts`, `openrouter-key-login.ts`, `openrouter-catalog-source.ts`, `openrouter-quota.ts` | PKCE browser login, key login, catalog, quota |
 | `provider-opencode` | `opencode-console-client.ts`, `opencode-session.ts`, `opencode-logins.ts`, `opencode-catalog-source.ts` | one OpenCode Console account for `opencode` and `opencode-go`, device login (RFC 8628), key login, catalog |
@@ -208,7 +210,7 @@ adapter. The composition root passes abstractions, never concrete classes.
 | `BrowserLauncherPort`, `ConsoleMirrorPort` | `SystemBrowserLauncher`, `TerminalMirror` | `apps/proxy/src/adapters/outbound/` |
 | `ExchangeSinkPort`, `ExchangeScopePort` | `StreamExchangeSink`, `AsyncExchangeScope` | `apps/proxy/src/adapters/outbound/exchange-log-file.ts` |
 | `ContentEncoderPort`, `ContentDecoderPort` | `ZstdContentEncoder`, `ZstdContentDecoder` | `apps/proxy/src/adapters/outbound/zstd-content-encoder.ts` |
-| `ProviderPort` | `ClaudeSubscriptionProvider`, `AntigravityProvider`, `OpenAIProvider`, `GatewayProvider` | `packages/provider-*/src/adapters/outbound/` |
+| `ProviderPort` | `ClaudeSubscriptionProvider`, `AntigravityProvider`, `OpenAIProvider`, `GatewayProvider`, `RelayAgyProvider` | `packages/provider-*/src/adapters/outbound/` |
 | `OAuthClientPort` | `ClaudeOAuthClient`, `GoogleOAuthClient`, `OpenAIOAuthClient`, `OpenRouterOAuthClient` | `packages/provider-*/src/adapters/outbound/` |
 | `ApiKeyLoginPort`, `DeviceLoginClientPort` | gateway key logins, `OpencodeDeviceLogin` | `packages/provider-{gateway,openrouter,opencode,cheaper-inference}/src/adapters/outbound/` |
 | `ModelListCachePort` | the provider model lists, `ModelReferenceList` | `packages/provider-*/src/adapters/outbound/`, `apps/proxy/src/adapters/outbound/model-reference-catalog.ts` |
@@ -228,6 +230,9 @@ adapter. The composition root passes abstractions, never concrete classes.
 4. `PassthroughService` resolves the model address (alias table, then `<provider>/<model>`), finds the provider, and
    asks it for the model's native formats. A format the model does not accept answers `400 unsupported_feature`; a
    provider that is not enabled answers `503 provider_disabled`.
+   `relay-agy` accepts all four formats on every model and translates the caller's turn through the real client's own
+   transport ([AGENTS.md](../AGENTS.md) §1 relay law): the caller's format becomes Gemini at the outbound seam and the
+   Gemini answer becomes the caller's own shape at the inbound seam.
 5. The provider's adapter sends the request to the upstream host, renews an expiring token first under the renewal
    lock, and returns the answer as a stream or as a body.
 6. The dialect codec shapes the error answer. The proxy's own routes and unmatched paths answer
@@ -243,7 +248,7 @@ adapter. The composition root passes abstractions, never concrete classes.
 | `node:*` | HTTP server and client streams, filesystem, paths, process signals | adapters, composition, main |
 | `winston` 3.19.0, `winston-daily-rotate-file` 5.0.0 | the rotating log files | `apps/proxy/src/adapters/outbound/log-files.ts` |
 | `https://api.anthropic.com` | Claude Messages and count-tokens | `packages/provider-claude/src/domain/constants.ts` |
-| `https://daily-cloudcode-pa.googleapis.com` | Antigravity Cloud Code Assist | `packages/provider-antigravity/src/domain/constants.ts` |
+| `https://daily-cloudcode-pa.googleapis.com` | Antigravity Cloud Code Assist, shared by the `relay-agy` client relay | `packages/provider-antigravity/src/domain/constants.ts` |
 | `https://api.openai.com`, `https://auth.openai.com` | OpenAI Responses and ChatGPT-plan sign-in | `packages/provider-openai/src/domain/constants.ts` |
 | `https://openrouter.ai/api/v1` | OpenRouter inference and models | `packages/provider-openrouter/src/domain/openrouter.ts` |
 | OpenCode Console (`opencode.ai`) | `opencode` and `opencode-go` inference, device login, key check | `packages/provider-opencode/src/domain/opencode.ts` |

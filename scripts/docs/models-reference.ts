@@ -9,6 +9,7 @@
 // The e2e test apps/proxy/tests/e2e/docs.test.ts runs the same comparison inside `verify`.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { PROVIDER_IDS, type ProviderId } from "@accounts-proxy/core/domain/models.ts";
 import { repositoryRoot } from "@accounts-proxy/scripts/gate/instrument.ts";
 import { removeTemporary } from "@accounts-proxy/test-support/temporary.ts";
 import { makeHome, runProxy } from "@accounts-proxy/test-support/e2e/proxy-process.ts";
@@ -25,6 +26,7 @@ const ALL_PROVIDERS = [
   "  opencode: {enabled: true}",
   "  opencode-go: {enabled: true}",
   "  cheaper-inference: {enabled: true}",
+  "  relay-agy: {enabled: true, acknowledgeTermsRisk: true}",
   "",
 ].join("\n");
 
@@ -61,6 +63,7 @@ const LIST_SOURCE: Readonly<Record<string, { readonly from: string; readonly dae
   opencode: { from: "the reference catalog's `opencode` provider (`docs/reference/specs/models-opencode-reference.json`; recon gap O5: the list OpenCode itself loads)", daemon: "88, stored copy" },
   "opencode-go": { from: "the reference catalog's `opencode-go` provider (`docs/reference/specs/models-opencode-reference.json`; recon gap O5)", daemon: "37, stored copy" },
   "cheaper-inference": { from: "the committed vendor list `docs/reference/specs/cheaper-inference-public-models.json`", daemon: "91, stored copy" },
+  "relay-agy": { from: "the committed capture `tests/fixtures/captures/p0-live/e5/fetch-available-models.json` (the replay's answer to the ported `v1internal:fetchAvailableModels` on the shared antigravity login; relay-agy has no built-in list)", daemon: "32, generated (the provider postdates 2026-10-17)" },
 };
 
 const FORMAT: Readonly<Record<string, string>> = { "anthropic-messages": "Messages", "openai-chat": "Chat", "openai-responses": "Responses", gemini: "Gemini" };
@@ -106,7 +109,7 @@ export function renderModelsReference(catalogs: readonly Catalog[], config: Open
   const lines: string[] = [
     "# Model reference (generated)",
     "",
-    "Every model of the seven providers with its native formats, limits, media, tools, reasoning controls, price and",
+    "Every model of the eight providers with its native formats, limits, media, tools, reasoning controls, price and",
     "opencode variants. **Generated, do not edit:** `bun scripts/docs/models-reference.ts` writes this file from the",
     "proxy's own `models --json` and `opencode-config` (plan 2026-10-16 decision D4); the e2e test",
     "`apps/proxy/tests/e2e/docs.test.ts` regenerates it inside `bun run verify` and fails when it differs.",
@@ -141,7 +144,7 @@ export function renderModelsReference(catalogs: readonly Catalog[], config: Open
     "- **Price**: USD per million input / output tokens; `+n tiers`: higher prices above a context size. Subscription",
     "  providers carry no price (decision E4).",
     "- **opencode variants**: the variants `GET /opencode/config.json` gives the model (opencode's own rules for the",
-    "  model's connection package, rules O1–O6; none for Antigravity).",
+    "  model's connection package, rules O1–O6; none for Antigravity or relay-agy).",
     "- **From reference**: the fields the reference catalog filled because the provider's own list does not state them",
     "  (rules M1–M3, [model catalog rules](2026-10-16-01-38-model-catalog-rules.md)); empty: every stated field is the",
     "  provider's own.",
@@ -175,7 +178,10 @@ export async function generateModelsReference(): Promise<string> {
     if (listed.code !== 0) throw new Error(`models --json failed: ${listed.stderr}`);
     const configured = await runProxy(home, ["opencode-config"], env);
     if (configured.code !== 0) throw new Error(`opencode-config failed: ${configured.stderr}`);
-    return renderModelsReference((JSON.parse(listed.stdout) as { catalogs: Catalog[] }).catalogs, JSON.parse(configured.stdout) as OpencodeConfig);
+    const result = JSON.parse(listed.stdout) as { catalogs: Catalog[] };
+    // The document lists the providers in the core order (PROVIDER_IDS), which docs-in-step pins for its sections.
+    result.catalogs.sort((a, b) => PROVIDER_IDS.indexOf(a.provider as ProviderId) - PROVIDER_IDS.indexOf(b.provider as ProviderId));
+    return renderModelsReference(result.catalogs, JSON.parse(configured.stdout) as OpencodeConfig);
   } finally {
     upstreams.stop();
     removeTemporary(home.dir);

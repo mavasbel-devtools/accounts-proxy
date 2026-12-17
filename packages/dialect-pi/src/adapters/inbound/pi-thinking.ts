@@ -10,8 +10,8 @@ const LEVELS: readonly ["minimal", "low", "medium", "high", "xhigh", "max"] = ["
 type EffortOption = Extract<ReasoningOption, { readonly type: "effort" }>;
 
 export function piThinking(model: DetailedModel, api: PiApi): { reasoning: boolean; thinkingLevelMap?: JsonObject; compat?: JsonObject } {
-  // P5: Antigravity keeps the catalog budget, so pi sends no thinkingConfig.
-  if (model.provider === "antigravity") return { reasoning: false };
+  // P5: Antigravity and its relay-agy port keep the catalog budget, so pi sends no thinkingConfig.
+  if (model.provider === "antigravity" || model.provider === "relay-agy") return { reasoning: false };
   // P4: reasoning is true when the catalog says so or lists any reasoning option.
   const reasoning = model.reasoning === true || (model.reasoningOptions ?? []).length > 0;
   const effort: EffortOption | undefined = (model.reasoningOptions ?? []).find((o): o is EffortOption => o.type === "effort");

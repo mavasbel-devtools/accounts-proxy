@@ -3,7 +3,7 @@
   "info": {
     "title": "accounts-proxy",
     "version": "0.1.0",
-    "summary": "The local daemon's HTTP API: four request formats in front of seven providers.",
+    "summary": "The local daemon's HTTP API: four request formats in front of eight providers.",
     "description": "Served on http://127.0.0.1:<port> (proxy.yaml `port`, default 4141). Every route except `GET /health` and `GET /.well-known/opencode` needs the proxy token (`bun run proxy token`) in one of the four carriers of the security schemes. A request body that names a model uses `<provider>/<model>` (or an alias from proxy.yaml). The proxy does not translate between formats: a model answers only the formats it accepts natively, any other format is 400 `unsupported_feature`. Pass-through answers (status, body, selected headers) are the provider's own; the proxy's own errors use the error shape of the route's dialect. The prose reference is docs/reference/2026-10-17-19-26-proxy-api.md; `apps/proxy/tests/e2e/docs.test.ts` checks every operation of this document against the real daemon.",
     "license": {
       "name": "MIT"
@@ -247,7 +247,7 @@
           "anthropic"
         ],
         "operationId": "anthropicMessages",
-        "summary": "Anthropic Messages, passed to the model's provider (native on claude, openrouter and the Messages models of opencode, opencode-go, cheaper-inference).",
+        "summary": "Anthropic Messages, passed to the model's provider (native on claude, openrouter and the Messages models of opencode, opencode-go, cheaper-inference; relay-agy accepts it on every model, translated at its seam).",
         "parameters": [
           {
             "$ref": "#/components/parameters/Lossy"
@@ -422,7 +422,7 @@
           "openai"
         ],
         "operationId": "openaiChatCompletions",
-        "summary": "OpenAI Chat Completions, passed to the model's provider (native on openrouter and the Chat models of opencode, opencode-go, cheaper-inference).",
+        "summary": "OpenAI Chat Completions, passed to the model's provider (native on openrouter and the Chat models of opencode, opencode-go, cheaper-inference; relay-agy accepts it on every model, translated at its seam).",
         "parameters": [
           {
             "$ref": "#/components/parameters/Lossy"
@@ -478,7 +478,7 @@
           "openai"
         ],
         "operationId": "openaiResponses",
-        "summary": "OpenAI Responses, passed to the model's provider (native on openai, openrouter and the Responses models of opencode, opencode-go, cheaper-inference).",
+        "summary": "OpenAI Responses, passed to the model's provider (native on openai, openrouter and the Responses models of opencode, opencode-go, cheaper-inference; relay-agy accepts it on every model, translated at its seam).",
         "parameters": [
           {
             "$ref": "#/components/parameters/Lossy"
@@ -563,7 +563,7 @@
           "gemini"
         ],
         "operationId": "geminiGenerateContent",
-        "summary": "Gemini generateContent (native on antigravity and the Gemini models of opencode). antigravity merges its stream into one answer (decision Q4).",
+        "summary": "Gemini generateContent (native on antigravity and the Gemini models of opencode; relay-agy accepts it on every model and translates the other three formats into it). antigravity merges its stream into one answer (decision Q4).",
         "parameters": [
           {
             "$ref": "#/components/parameters/GeminiModel"
@@ -933,7 +933,8 @@
           "openrouter",
           "opencode",
           "opencode-go",
-          "cheaper-inference"
+          "cheaper-inference",
+          "relay-agy"
         ]
       },
       "WireFormat": {

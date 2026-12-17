@@ -48,7 +48,7 @@ describe("chooseFormat", () => {
     }
   });
 
-  test("the 7 provider display names [feature=pi-config use-case=uc-pi-1 tier=unit polarity=positive]", () => {
+  test("the 8 provider display names [feature=pi-config use-case=uc-pi-1 tier=unit polarity=positive]", () => {
     expect(PROVIDER_DISPLAY_NAMES).toEqual({
       claude: "Claude",
       antigravity: "Antigravity",
@@ -57,6 +57,7 @@ describe("chooseFormat", () => {
       opencode: "OpenCode Zen",
       "opencode-go": "OpenCode Go",
       "cheaper-inference": "Cheaper Inference",
+      "relay-agy": "relay-agy",
     });
   });
 });

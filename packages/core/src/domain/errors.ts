@@ -160,8 +160,14 @@ export class ProviderAuthRequiredError extends ProviderError {
 export class ProviderDisabledError extends ProviderError {
   readonly code = "provider_disabled";
   readonly httpStatus = 503;
-  constructor(readonly provider: ProviderId) {
-    super(`${provider} is disabled; enable it with ${SUBSCRIPTION_PROVIDERS.includes(provider) ? "acknowledgeTermsRisk: true" : "enabled: true"} in proxy.yaml`);
+  /** `detail` replaces the enable-flag advice when the provider is unusable for another reason (a missing sign-in). */
+  constructor(
+    readonly provider: ProviderId,
+    detail?: string,
+  ) {
+    super(detail !== undefined
+      ? `${provider}: ${detail}`
+      : `${provider} is disabled; enable it with ${SUBSCRIPTION_PROVIDERS.includes(provider) ? "acknowledgeTermsRisk: true" : "enabled: true"} in proxy.yaml`);
   }
 }
 

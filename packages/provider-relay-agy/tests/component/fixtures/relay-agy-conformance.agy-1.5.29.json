@@ -1,0 +1,59 @@
+{
+ "revision": {
+  "client": "agy",
+  "clientVersion": "1.5.29",
+  "clientDigest": "e204d3bc1360caa198236419345c16e4050f0da051baf70356b9775b4c147246",
+  "shapeRecord": "docs/reference/2026-12-13-12-42-client-relay-shapes/agy.json",
+  "controlPointsRecord": "docs/reference/2026-12-13-12-42-client-relay-control-points.md"
+ },
+ "digest": "2c7b6519b596f505b14d3567a968c6d0858a5a068732fe053452017f18aed887",
+ "measured": {
+  "textTurn": {
+   "prompt": "Say hello",
+   "answer": "Hello to you!",
+   "controlAnswer": "Hello! How can I help you today?",
+   "roundTrips": 1
+  },
+  "toolTurn": {
+   "prompt": "Run `ls /tmp | head -3` then reply with exactly: relay-tools-1",
+   "answer": "relay-tools-1",
+   "callId": "call_11355422654994005682",
+   "roundTrips": 2
+  },
+  "multiTool": {
+   "roundTripsTwoCalls": 3,
+   "census": "12/42"
+  },
+  "effort": {
+   "defaultAlias": "Gemini 3.8 Flash (Medium)",
+   "defaultLabel": "Gemini 4 Hydrogen (High)",
+   "lowLabel": "Gemini 4 Hydrogen (Low)",
+   "lowAnswer": "relay-effort-1"
+  },
+  "media": {
+   "hexPrefix": "89504E47",
+   "mimeType": "image/png",
+   "roundTrips": 2
+  },
+  "hits": {
+   "outboundText": 4,
+   "outboundTool": 8,
+   "inboundText": 14,
+   "inboundTool": 28,
+   "perTripSignature": "4 v1_req hits + 14 v1_resp hits per GenerateContent round trip"
+  },
+  "thinkingBudget": {
+   "numericValue": "unknown: proto bytes not dumped",
+   "catalogBudgetsMillis": {
+    "gemini-3.6-flash-low": 1000,
+    "gemini-3.7-flash-tiered": -1
+   }
+  },
+  "alias": {
+   "from": "tools.opencode.",
+   "to": "tools.agy.",
+   "harness": "zero skips, both namespaces replaced",
+   "reverse": "answers restored to tools.opencode."
+  }
+ }
+}

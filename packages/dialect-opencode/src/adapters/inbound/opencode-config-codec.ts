@@ -66,6 +66,12 @@ function compatibility(model: DetailedModel): JsonObject | undefined {
   return Object.keys(entry).length > 0 ? entry : undefined;
 }
 
+/**
+ * Providers whose thinking budget is the catalog's, verbatim (rule O4 / plugin law 1; relay-agy mirrors antigravity):
+ * their models get no variants, because opencode would send a thinking level the proxy never forwards.
+ */
+const CONFIG_EXACT_BUDGET: ReadonlySet<ProviderId> = new Set<ProviderId>(["antigravity", "relay-agy"]);
+
 const costEntry = (c: ModelCost): JsonObject => ({
   ...(c.tier !== undefined ? { tier: { type: c.tier.type, size: c.tier.size } } : {}),
   input: c.input,
@@ -86,8 +92,11 @@ function modelConfig(model: DetailedModel, providerId: string, origin: string): 
     ...(model.inputLimit !== undefined ? { input: model.inputLimit } : {}),
     ...(model.maxOutputTokens !== undefined ? { output: model.maxOutputTokens } : {}),
   };
-  // Rule O4 / plugin law 1: an Antigravity thinking budget is the catalog's, so no variant can change it.
-  const variants = model.provider === "antigravity" ? [] : resolveVariants({ modelID: model.model, package: via.package, outputLimit: model.maxOutputTokens ?? DEFAULT_OUTPUT_LIMIT }, model.reasoningOptions ?? []);
+  // Rule O4 / plugin law 1: an Antigravity thinking budget is the catalog's, so no variant can change it. relay-agy
+  // carries the same catalog-exact budget law (relay-models.ts:7-9), and its envelope overwrites
+  // `generationConfig.thinkingConfig.thinkingBudget` from the catalog (relay-envelope.ts `withThinkingBudget`), so a
+  // variant's thinking level would never reach the upstream: no variants there either.
+  const variants = CONFIG_EXACT_BUDGET.has(model.provider) ? [] : resolveVariants({ modelID: model.model, package: via.package, outputLimit: model.maxOutputTokens ?? DEFAULT_OUTPUT_LIMIT }, model.reasoningOptions ?? []);
   const compat = compatibility(model);
   return {
     modelID: model.id,

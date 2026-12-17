@@ -66,6 +66,13 @@ const antigravityModels = [
     reasoningOptions: [{ type: "effort", values: ["minimal", "low", "medium", "high"] }],
   }),
 ];
+const relayAgyModels = [
+  model("relay-agy", "gemini-3.5-flash-lite", {
+    formats: ["gemini"],
+    reasoning: true,
+    reasoningOptions: [{ type: "effort", values: ["minimal", "low", "medium", "high"] }],
+  }),
+];
 const opencodeModels = [
   model("opencode", "cat-jam-free", { formats: ["openai-chat"], aiSdkPackage: "@ai-sdk/openai-compatible" }),
   model("opencode", "gemini-3.5-flash-lite", {
@@ -78,7 +85,7 @@ const opencodeModels = [
 const opencodeGoModels = [model("opencode-go", "go-chat", { formats: ["openai-chat"], aiSdkPackage: "@ai-sdk/openai-compatible" })];
 const cheaperModels = [model("cheaper-inference", "ampersand-v0.1", { formats: ["openai-chat", "openai-responses", "anthropic-messages"], input: ["pdf"] })];
 
-const all = () => codec.config([catalog("claude", claudeModels), catalog("openrouter", openrouterModels), catalog("openai", openaiModels), catalog("antigravity", antigravityModels), catalog("opencode", opencodeModels), catalog("opencode-go", opencodeGoModels), catalog("cheaper-inference", cheaperModels)], AT);
+const all = () => codec.config([catalog("claude", claudeModels), catalog("openrouter", openrouterModels), catalog("openai", openaiModels), catalog("antigravity", antigravityModels), catalog("relay-agy", relayAgyModels), catalog("opencode", opencodeModels), catalog("opencode-go", opencodeGoModels), catalog("cheaper-inference", cheaperModels)], AT);
 const providersOf = (doc: ReturnType<typeof all>): Record<string, { name: string; settings?: unknown; headers?: unknown; apiKey: string; models: { id: string; [k: string]: unknown }[] }> =>
   doc["providers"] as Record<string, { name: string; settings?: unknown; headers?: unknown; apiKey: string; models: { id: string; [k: string]: unknown }[] }>;
 const byId = (models: { id: string; [k: string]: unknown }[], id: string): { [k: string]: unknown } => models.find((m) => m["id"] === id)!;
@@ -88,7 +95,7 @@ describe("PiConfigCodec.config", () => {
     const doc = all();
     expect(validate(schema, doc)).toEqual([]);
     const providers = providersOf(doc);
-    expect(Object.keys(providers)).toEqual(["ap-claude", "ap-openrouter", "ap-openai", "ap-antigravity", "ap-opencode", "ap-opencode-go", "ap-cheaper-inference"]);
+    expect(Object.keys(providers)).toEqual(["ap-claude", "ap-openrouter", "ap-openai", "ap-antigravity", "ap-relay-agy", "ap-opencode", "ap-opencode-go", "ap-cheaper-inference"]);
     for (const [id, provider] of Object.entries(providers)) {
       expect(provider.name).toBe(`AP · ${PROVIDER_DISPLAY_NAMES[id.slice("ap-".length) as keyof typeof PROVIDER_DISPLAY_NAMES]}`);
       expect(provider.apiKey).toBe("$ACCOUNTS_PROXY_TOKEN");
@@ -153,6 +160,19 @@ describe("PiConfigCodec.config", () => {
 });
 
 describe("pi routes (P2)", () => {
+  test("exactly one ap-relay-agy entry per catalog model", () => {
+    const relayModels = [
+      model("relay-agy", "gemini-3.5-pro", { formats: ["gemini"], maxOutputTokens: 65_536 }),
+      model("relay-agy", "gemini-3.5-flash", { formats: ["gemini"] }),
+      model("relay-agy", "no-format", { formats: [] }),
+    ];
+    const provider = providersOf(codec.config([catalog("relay-agy", relayModels)], AT))["ap-relay-agy"]!;
+    expect(provider.name).toBe("AP · relay-agy");
+    // One entry per routable catalog model; the model with no format is left out (nothing to route).
+    expect(provider.models.map((m) => m["id"])).toEqual(["relay-agy/gemini-3.5-pro", "relay-agy/gemini-3.5-flash"]);
+    for (const m of provider.models) expect(m["api"]).toBe("google-generative-ai");
+  });
+
   test("every format rides its proxy route [feature=pi-inference use-case=uc-pi-5 tier=unit polarity=positive]", () => {
     const p = providersOf(all());
     expect([byId(p["ap-claude"]!.models, "claude/claude-opus-5-5")["api"], byId(p["ap-claude"]!.models, "claude/claude-opus-5-5")["baseUrl"]]).toEqual(["anthropic-messages", "http://127.0.0.1:4141/anthropic"]);
@@ -201,6 +221,17 @@ describe("subscription compat (P5)", () => {
   test("an antigravity effort model reasons false with no map and no compat [feature=pi-inference use-case=uc-pi-5 tier=unit polarity=negative]", () => {
     expect(byId(providersOf(all())["ap-antigravity"]!.models, "antigravity/gemini-3.5-flash-lite")).toEqual({
       id: "antigravity/gemini-3.5-flash-lite",
+      name: "gemini-3.5-flash-lite",
+      api: "google-generative-ai",
+      baseUrl: "http://127.0.0.1:4141/gemini/v1beta",
+      reasoning: false,
+    });
+  });
+
+  test("relay-agy mirrors antigravity: per-model api/baseUrl, reasons false with no map and no compat", () => {
+    const entry = byId(providersOf(all())["ap-relay-agy"]!.models, "relay-agy/gemini-3.5-flash-lite");
+    expect(entry).toEqual({
+      id: "relay-agy/gemini-3.5-flash-lite",
       name: "gemini-3.5-flash-lite",
       api: "google-generative-ai",
       baseUrl: "http://127.0.0.1:4141/gemini/v1beta",
