@@ -1,6 +1,10 @@
 // The Antigravity namespace alias: the upstream tool namespace `tools.opencode.`
 // travels as `tools.agy.` on the wire. Pure, no I/O.
 //
+// Forward is unconditional and idempotent: a second pass finds no `from` token, so a
+// pre-existing `to` token needs no guard. The reverse pass restores every `to` token,
+// including pre-existing mentions in prompt text (accepted fidelity limit, deviation F11).
+//
 // Hook points in this package (native-gemini.ts): the outbound inner request
 // object is finalized in `innerRequest()` before send (forward aliases apply
 // there); the inbound answer re-enters through `aggregateResponses()` for
@@ -37,24 +41,9 @@ function mapStrings(value: unknown, replace: (text: string) => string): unknown 
   return value;
 }
 
-function containsToken(value: unknown, token: string): boolean {
-  if (typeof value === "string") return value.includes(token);
-  if (Array.isArray(value)) return value.some((item) => containsToken(item, token));
-  if (isObject(value)) return Object.values(value).some((entry) => containsToken(entry, token));
-  return false;
-}
-
-/**
- * Deep-replaces every from-token with its to-token in all string leaves.
- * When the input already contains any to-token it is returned unchanged with
- * skipped=true (never double-alias an already-renamed payload).
- */
-export function applyForwardAliases(
-  value: unknown,
-  table: readonly NamespaceAlias[] = NAMESPACE_ALIASES,
-): { readonly value: unknown; readonly skipped: boolean } {
-  if (table.some((row) => containsToken(value, row.to))) return { value, skipped: true };
-  return { value: mapStrings(value, (text) => replaceTokens(text, table, "forward")), skipped: false };
+/** Deep-replaces every from-token with its to-token in all string leaves. Unconditional and idempotent. */
+export function applyForwardAliases(value: unknown, table: readonly NamespaceAlias[] = NAMESPACE_ALIASES): unknown {
+  return mapStrings(value, (text) => replaceTokens(text, table, "forward"));
 }
 
 /** Deep-replaces every to-token with its from-token in all string leaves. */

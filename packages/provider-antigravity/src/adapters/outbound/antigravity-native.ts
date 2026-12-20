@@ -38,9 +38,7 @@ export class AntigravityNative extends AntigravityNativePort {
       modelEnum: input.model.enumPlaceholder,
       turns: input.prepared.turns,
       build: (snapshot) => {
-        const forwarded = applyForwardAliases(innerRequest(input.prepared, snapshot));
-        if (forwarded.skipped) this.logger.info("antigravity: namespace alias already applied; sending upstream request unchanged");
-        return forwarded.value as Record<string, unknown>;
+        return applyForwardAliases(innerRequest(input.prepared, snapshot)) as Record<string, unknown>;
       },
       map: (envelope) => {
         const response = applyReverseAliases(unwrapEnvelope(envelope)) as GeminiResponse;

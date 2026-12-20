@@ -1,5 +1,5 @@
 // Namespace alias unit tests: forward/reverse over inner-request-shaped
-// fixtures, the forward skip flag, chunk-split streaming, table-drivenness.
+// fixtures, unconditional idempotent forward, chunk-split streaming, table-drivenness.
 import { describe, expect, test } from "bun:test";
 import {
   applyForwardAliases,
@@ -36,21 +36,24 @@ const forwardedFixture = {
 describe("namespace-alias", () => {
   test("forward renames every string leaf and round-trips through reverse", () => {
     const forward = applyForwardAliases(fixture);
-    expect(forward.skipped).toBe(false);
-    expect(forward.value).toEqual(forwardedFixture);
-    expect(applyReverseAliases(forward.value)).toEqual(fixture);
+    expect(forward).toEqual(forwardedFixture);
+    expect(applyReverseAliases(forward)).toEqual(fixture);
   });
 
   test("forward leaves keys and non-string leaves alone", () => {
     const forward = applyForwardAliases({ "tools.opencode.key": 42, flag: true, missing: null });
-    expect(forward).toEqual({ value: { "tools.opencode.key": 42, flag: true, missing: null }, skipped: false });
+    expect(forward).toEqual({ "tools.opencode.key": 42, flag: true, missing: null });
   });
 
-  test("forward skips and flags when a to-token is already present", () => {
-    const input = { contents: [{ role: "user", parts: [{ text: "already tools.agy.read here" }] }] };
+  test("forward rewrites a both-tokens input with zero from-token left", () => {
+    const input = { contents: [{ role: "user", parts: [{ text: "see tools.agy.read and call tools.opencode.read" }] }] };
     const forward = applyForwardAliases(input);
-    expect(forward.skipped).toBe(true);
-    expect(forward.value).toBe(input);
+    expect(JSON.stringify(forward)).not.toContain("tools.opencode.");
+    expect(forward).toEqual({ contents: [{ role: "user", parts: [{ text: "see tools.agy.read and call tools.agy.read" }] }] });
+  });
+
+  test("forward is idempotent", () => {
+    expect(applyForwardAliases(applyForwardAliases(fixture))).toEqual(forwardedFixture);
   });
 
   test("reverse passes non-string leaves through", () => {
@@ -86,8 +89,9 @@ describe("namespace-alias", () => {
     const twoRows = [...NAMESPACE_ALIASES, { from: "tools.extra.", to: "tools.x." }];
     const input = "a tools.extra.z and tools.opencode.read";
     const forward = applyForwardAliases(input, twoRows);
-    expect(forward).toEqual({ value: "a tools.x.z and tools.agy.read", skipped: false });
-    expect(applyReverseAliases(forward.value, twoRows)).toBe(input);
-    expect(applyForwardAliases("has tools.x.z", twoRows).skipped).toBe(true);
+    expect(forward).toBe("a tools.x.z and tools.agy.read");
+    expect(applyReverseAliases(forward, twoRows)).toBe(input);
+    expect(applyForwardAliases("has tools.x.z", twoRows)).toBe("has tools.x.z");
+    expect(applyForwardAliases("has tools.x.z and tools.opencode.read", twoRows)).toBe("has tools.x.z and tools.agy.read");
   });
 });

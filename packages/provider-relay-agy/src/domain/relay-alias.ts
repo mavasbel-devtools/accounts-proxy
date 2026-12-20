@@ -4,12 +4,9 @@
 // Provenance: the token table is the repository's one shared table (`NAMESPACE_ALIASES` in
 // `packages/provider-antigravity/src/domain/namespace-alias.ts`), and the deep reverse rewrite below copies that
 // file's semantics; the provider deep-reverses complete JSON frames, so the antigravity stream-chunk hold is not
-// needed here. The forward path is relay-owned on purpose: the shared `applyForwardAliases` has a whole-payload
-// `skipped=true` guard that
-// returns the payload unchanged when any `tools.agy.` token is present, so `tools.opencode.*` survives toward
-// Google (measured at step 9: `row8 skipped=true opencodeRemains=true agy=true`). The ledger (contracts row 8)
-// requires zero skips and both namespaces rewritten; this module therefore rewrites every occurrence and, on a
-// per-entry collision (a `tools.agy.<suffix>` already present), skips only that entry and reports it.
+// needed here. The forward path is relay-owned: it rewrites every occurrence and, on a per-entry collision (a
+// `tools.agy.<suffix>` already present), keeps only that entry and reports it through the caller's callback (the
+// ledger, contracts row 8, requires zero skips and both namespaces rewritten).
 //
 // Pure: no I/O. A collision is reported through the caller's callback so the adapter owns the log line.
 import { NAMESPACE_ALIASES, type NamespaceAlias } from "@accounts-proxy/provider-antigravity/domain/namespace-alias.ts";

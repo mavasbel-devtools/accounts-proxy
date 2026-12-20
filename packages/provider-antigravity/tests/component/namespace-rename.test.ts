@@ -106,7 +106,7 @@ describe("namespace rename UC1 (forward, through the cell build path)", () => {
     const prepared = prepareGeminiRequest(
       {
         ...hello,
-        systemInstruction: { parts: [{ text: "Use tools.opencode.session_move to move it" }] },
+        systemInstruction: { parts: [{ text: "Do not call tools.agy.session_move; call tools.opencode.session_move to move it" }] },
       },
       descriptor,
       { lossy: false, signatures: {} },
@@ -119,9 +119,9 @@ describe("namespace rename UC1 (forward, through the cell build path)", () => {
     const bytes = JSON.stringify(runner.built[0]);
     expect(bytes).toContain("tools.agy.session_move");
     expect(bytes).not.toContain("tools.opencode.");
-    // The bytes came out of the cell's build closure: forward(innerRequest) with no skip.
-    expect(applyForwardAliases(innerRequest(prepared, runner.snapshots[0]!)).skipped).toBe(false);
-    expect(runner.built[0]).toEqual(applyForwardAliases(innerRequest(prepared, runner.snapshots[0]!)).value);
+    // The bytes came out of the cell's build closure: unconditional forward(innerRequest) with no skip.
+    expect(runner.built[0]).toEqual(applyForwardAliases(innerRequest(prepared, runner.snapshots[0]!)));
+    expect(bytes.match(/tools\.agy\.session_move/g)).toHaveLength(2);
     expect(logger.lines.some((line) => line.includes("already applied"))).toBe(false);
   });
 

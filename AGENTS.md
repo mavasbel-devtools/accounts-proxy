@@ -71,7 +71,7 @@ held only after P5 was cancelled on 2026-10-14 and its translation-only code rem
 | Claude thinking is the client's: absent stays absent, `disabled` stays disabled, and the clear-thinking `context_management` edit is sent only with thinking on (deviation F9, user decision Q6) | [P0-LIVE L1–L3](docs/reference/2026-10-10-23-17-p0-live-findings.md), [Q6 probe](docs/reference/2026-10-10-23-20-q6-thinking-probe.md) |
 | Claude `count_tokens` gets the envelope without the Messages-only fields (`max_tokens`, `context_management`, `diagnostics`, `metadata`), which the upstream refuses there as extra inputs; the client's own fields pass (deviation F10, P6) | [P6 count_tokens probe](docs/reference/2026-10-18-18-39-p6-count-tokens-probe.md), captures `p6/c1–c5` |
 | Antigravity Gemini cell: `functionResponse` parts move to model-role contents (law 7); only `AUTO`/`VALIDATED` function-calling modes | plugin wire law 7; P0-LIVE L6 |
-| Antigravity Gemini cell: `tools.opencode.` is aliased to `tools.agy.` toward Google and restored on every answer (deviation F11): upstream 429s the exact string `tools.opencode.session_move` while quota reads 100%; the mapping is table-driven (`NAMESPACE_ALIASES` in `packages/provider-antigravity/src/domain/namespace-alias.ts`), skips with a log line on collision, holds stream chunks across frame splits | root-cause proof 2026-11-24 (verdict + UC1/UC2 in session ses_e10bf2dc1ffeyXO4xUr4xpAexn) |
+| Antigravity Gemini cell: `tools.opencode.` is aliased to `tools.agy.` toward Google and restored on every answer (deviation F11): upstream 429s the exact string `tools.opencode.session_move` while quota reads 100%; forward is unconditional and idempotent (every `tools.opencode.` rewritten even when `tools.agy.` is present; `relay-agy` adds a per-entry collision keep with a log line), reverse restores every `tools.agy.`; holds stream chunks across frame splits | root-cause proof 2026-11-24 (verdict + UC1/UC2 in session ses_e10bf2dc1ffeyXO4xUr4xpAexn) |
 | Antigravity Gemini cell media: `inlineData` of any type, `fileData` with `fileUri` (+ `mimeType`), `generationConfig.responseModalities` `TEXT`/`IMAGE` and `mediaResolution` `LOW`/`MEDIUM`/`HIGH` pass; other media keys and values are refused | [M1 media probe](docs/reference/2026-10-24-21-05-m1-media-probe.md) (captures `m1/`) |
 | Antigravity Gemini cell: `parametersJsonSchema` (the Gen AI SDK's form of every `$schema` / MCP tool) travels unchanged; `parameters` keeps the law-5 whitelist | [live validation F2](docs/reference/2026-10-13-02-52-live-validation-findings.md) (j1–j4) |
 | Antigravity Gemini cell: on a non-Gemini target every `functionCall` without an `id` gets `ap_call_<n>` (request-scoped, deterministic, never colliding with an id the request carries) and its `functionResponse` the same id, because Claude-on-Vertex requires `tool_use.id` and pi 1.5.2 omits ids for provider-prefixed model ids | pi 1.5.2 `pi-ai/dist/api/google-shared.js:125,235,270`; 400 `messages.1.content.0.tool_use.id: Field required` ([probe](docs/reference/2026-11-18-10-34-antigravity-tool-id-probe.md)) |
@@ -175,8 +175,10 @@ held only after P5 was cancelled on 2026-10-14 and its translation-only code rem
 - **Hermetic test hooks** (only with every upstream seam set; validated; read only by `main()`):
   `ACCOUNTS_PROXY_TEST_PLATFORM`, `ACCOUNTS_PROXY_TEST_UPSTREAM_IDLE_MS`, `ACCOUNTS_PROXY_TEST_LOCK_TIMEOUT_MS`,
   `ACCOUNTS_PROXY_TEST_LOCK_STAT_VANISHES=1`, `ACCOUNTS_PROXY_TEST_LISTEN_UNASSIGNED=1` (binds RFC 5737
-  `192.0.2.1`, so listen fails), `ACCOUNTS_PROXY_TEST_ACCOUNTS_EDITED=<n>` (the first n accounts-file writes see a hand
-  edit before their rename). They exist only for paths no outside test can otherwise reach.
+  `192.0.2.1`, so listen fails), `ACCOUNTS_PROXY_TEST_LISTEN_ERROR=<errno>` (a bind failure with that errno, so the
+  pass-through side of the listen mapping is reachable in e2e), `ACCOUNTS_PROXY_TEST_ACCOUNTS_EDITED=<n>` (the first n
+  accounts-file writes see a hand edit before their rename). They exist only for paths no outside test can otherwise
+  reach.
 - **Recursive deletes** in tests go only through `tests/support/temporary.ts#removeTemporary`, which refuses anything
   outside `os.tmpdir()`.
 - **`bun run verify`** runs typecheck → unit+component+arch coverage gate → build → e2e gate → merged gate → docs lint.
