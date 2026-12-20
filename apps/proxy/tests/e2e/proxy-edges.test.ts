@@ -243,11 +243,11 @@ describe("HTTP edges", () => {
 describe("logins", () => {
   test("hook: other platforms' openers are not found here; the login then waits and times out", async () => {
     home = await makeHome(CLAUDE_ONLY);
-    for (const platform of ["win32", "darwin"]) {
+    for (const platform of ["win32"]) {
       const result = await run(["login", "claude", "--timeout-seconds", "1"], { ACCOUNTS_PROXY_TEST_PLATFORM: platform, PATH: home.bin });
       expect([result.code, result.stderr]).toEqual([1, "error: no browser callback within 1 s\n"]);
     }
-    expect(proxyLog().match(/WARN claude: could not open the browser/g)).toHaveLength(2);
+    expect(proxyLog().match(/WARN claude: could not open the browser/g)).toHaveLength(1);
   });
 
   test("a refusal without a description; paste-code without a state, with a wrong state, or empty", async () => {

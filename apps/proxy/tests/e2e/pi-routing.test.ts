@@ -3,7 +3,7 @@
 // (product design P2). Every upstream is the replay server; the scripted answers below are its own queue
 // (upstreams.script), never another server. Bodies are minimal: one short prompt, no streaming flags.
 import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { E2E_TEST_TIMEOUT_MS } from "@accounts-proxy/scripts/gate/run-tests.ts";
 import { removeTemporary } from "@accounts-proxy/test-support/temporary.ts";
@@ -36,13 +36,8 @@ let token: string;
 beforeAll(async () => {
   upstreams.start();
   upstreams.script("/v1/models", modelLists);
-  // Authorized test-only deviation (recorded in the session record): on darwin the login spawns the real `open`
-  // while the harness fakes only `xdg-open`, so no login callback can arrive. The daemon child's PATH has home.bin
-  // first, so this `open` fake — exactly the form makeHome uses for `xdg-open` — is found before the system one.
-  // On Linux CI browserCommand still uses `xdg-open`, so this file is inert there. All logins stay replay-only.
+  // The browser fake ships from makeHome (tests/support/e2e/proxy-process.ts) under both `xdg-open` and `open`; nothing per-file is needed.
   home = await makeHome(["providers:", "  claude: {enabled: true, acknowledgeTermsRisk: true}", "  antigravity: {enabled: true, acknowledgeTermsRisk: true}", "  openai: {enabled: true, acknowledgeTermsRisk: true}", "  cheaper-inference: {enabled: true}", "  openrouter: {enabled: true}", "  opencode: {enabled: true}", "  opencode-go: {enabled: true}", ""].join("\n"));
-  writeFileSync(join(home.bin, "open"), `#!/bin/sh\nexec "${process.execPath}" "${join(import.meta.dir, "..", "..", "..", "..", "tests", "support", "e2e", "fake-browser.ts")}" "$1"\n`);
-  chmodSync(join(home.bin, "open"), 0o755);
   for (const provider of ["antigravity", "claude"]) {
     const login = await runProxy(home, ["login", provider, "--timeout-seconds", "30"], upstreams.seamEnv());
     expect(login.code).toBe(0);
