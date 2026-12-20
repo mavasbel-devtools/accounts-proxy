@@ -250,7 +250,7 @@ describe("accounts and upstream answers", () => {
     const waiting = post(s, MESSAGES, { model: "claude/claude-opus-4-8", max_tokens: 64, messages: user });
     await Bun.sleep(300);
     setTokens({ accessToken: "rotated-elsewhere", expiresAt: Date.now() + 3_600_000 });
-    rmSync(lock);
+    rmSync(lock, { force: true });
     const answer = await waiting;
     await answer.text();
     expect([answer.status, upstreams.find(MESSAGES).at(-1)!.headers["authorization"], upstreams.find("/v1/oauth/token").length - before]).toEqual([200, "Bearer rotated-elsewhere", 0]);

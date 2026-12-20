@@ -1,6 +1,7 @@
 // Capture path of the recon facility (plan 2026-10-19-20-04, phase R1): the addon's own contract, driven by
 // mitmproxy's test harness, and the same addon inside a real mitmdump proxying a real SSE response.
 import { afterEach, describe, expect, test } from "bun:test";
+import { hasMitmdump } from "@accounts-proxy/test-support/host.ts";
 import { spawn } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -101,7 +102,7 @@ describe("redaction manifest", () => {
 });
 
 describe("capture addon", () => {
-  test(
+  test.skipIf(!hasMitmdump)(
     "satisfies the record contract under mitmproxy's own test harness",
     async () => {
       const result = await run(mitmPython(), [join(import.meta.dir, "..", "..", "recon", "mitm", "selfcheck.py")]);
@@ -131,7 +132,7 @@ function proxyEnvironment<T>(body: () => Promise<T>): Promise<T> {
 }
 
 describe("capture through mitmdump", () => {
-  test(
+  test.skipIf(!hasMitmdump)(
     "records an SSE exchange with chunk timing, a JSON exchange, and no surviving secret",
     async () => {
       const runDir = temporary();

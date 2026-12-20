@@ -17,6 +17,11 @@ export const MAX_BODY_BYTES = 32_000_000;
 /** While stopping, connections that went idle are closed this often. */
 export const STOP_SWEEP_MS = 50;
 
+/** The domain error for a failed bind: a taken port becomes `PortInUseError`, anything else is passed through unchanged. */
+export function bindFailure(host: string, port: number, error: NodeJS.ErrnoException): Error {
+  return error.code === "EADDRINUSE" ? new PortInUseError(host, port) : error;
+}
+
 export class PortInUseError extends Error {
   constructor(readonly host: string, readonly port: number) {
     super(`${host}:${port} is already in use (another accounts-proxy, or another program); choose another port in proxy.yaml`);
@@ -77,7 +82,7 @@ export class NodeHttpServer extends Server {
 
   start(): Promise<Listening> {
     return new Promise((resolve, reject) => {
-      const onError = (error: NodeJS.ErrnoException) => reject(error.code === "EADDRINUSE" ? new PortInUseError(this.options.host, this.options.port) : error);
+      const onError = (error: NodeJS.ErrnoException) => reject(bindFailure(this.options.host, this.options.port, error));
       this.server.once("error", onError);
       this.server.listen(this.options.port, this.options.host, () => {
         this.server.off("error", onError);

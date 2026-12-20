@@ -2,6 +2,7 @@
 // client declares. These are pure checks; the authoritative in-sandbox probe is exercised by
 // `bun scripts/recon/cli.ts isolation` because it needs bubblewrap and the installed clients.
 import { afterEach, describe, expect, test } from "bun:test";
+import { isLinux } from "@accounts-proxy/test-support/host.ts";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -239,7 +240,7 @@ describe("change attribution", () => {
     expect(result.unexplained).toEqual([join(root!, "state", "db")]);
   });
 
-  test("attributes a path to a daemon that holds it open without naming the client", async () => {
+  test.skipIf(!isLinux)("attributes a path to a daemon that holds it open without naming the client", async () => {
     sandboxRoot();
     // The Codex managed daemon runs from `~/.codex/packages/...` and keeps the log database open there. Its command
     // line does not contain the client's marker path either, so only the open descriptor can attribute the write.
@@ -259,7 +260,7 @@ describe("change attribution", () => {
     }
   });
 
-  test("attributes a path to a client that is running on the host", async () => {
+  test.skipIf(!isLinux)("attributes a path to a client that is running on the host", async () => {
     sandboxRoot();
     // A marker that exists in exactly one process: the shell started here. The shell stays alive and forks `sleep`,
     // so the marker is not replaced by an exec. Nothing else on the host can carry this value.
