@@ -235,11 +235,11 @@ describe("HTTP edges", () => {
     expect(await loggedEventually(home!, "sent nothing for 500 ms")).toContain("sent nothing for 500 ms");
   });
 
-  test.skipIf(!isLinux)("hook: an address the OS cannot bind is fatal with the OS error", async () => {
+  test("hook: an address the OS cannot bind is fatal with the OS error", async () => {
     home = await makeHome(CLAUDE_ONLY);
     const refused = await run(["serve"], { ACCOUNTS_PROXY_TEST_LISTEN_UNASSIGNED: "1" });
     expect(refused.code).toBe(1);
-    expect(refused.stderr).toContain("EADDRNOTAVAIL");
+    expect(refused.stderr).toContain(isLinux ? "EADDRNOTAVAIL" : "192.0.2.1");
   });
 });
 

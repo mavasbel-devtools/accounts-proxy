@@ -100,6 +100,7 @@ class MemoryTokenStore extends ProxyTokenStorePort {
     return this.value;
   }
   async createIfAbsent(token: string) {
+    this.reads += 1;
     this.value ??= token;
     return this.value;
   }

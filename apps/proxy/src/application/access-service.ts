@@ -30,9 +30,7 @@ export class AccessService extends AccessPort {
     return constantTimeEqual(this.hash.sha256(candidate), this.hash.sha256(await this.token()));
   }
 
-  private async loadOrCreate(): Promise<string> {
-    const stored = await this.store.read();
-    if (stored !== undefined) return stored;
+  private loadOrCreate(): Promise<string> {
     return this.store.createIfAbsent(base64UrlEncode(this.random.bytes(TOKEN_BYTES)));
   }
 }

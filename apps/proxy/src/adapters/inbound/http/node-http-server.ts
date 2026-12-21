@@ -29,7 +29,7 @@ export class PortInUseError extends Error {
   }
 }
 
-export type NodeHttpServerOptions = { readonly host: string; readonly port: number; readonly maxBodyBytes: number };
+export type NodeHttpServerOptions = { readonly host: string; readonly port: number; readonly maxBodyBytes: number; /** Test seam (`ACCOUNTS_PROXY_TEST_LISTEN_ERROR`): fail the bind with this errno. */ readonly bindError?: string };
 
 /** Lower-cased names; a repeated header is joined with ", " (RFC 9110 §5.3). */
 function headersOf(message: IncomingMessage): Record<string, string> {
@@ -81,6 +81,7 @@ export class NodeHttpServer extends Server {
   }
 
   start(): Promise<Listening> {
+    if (this.options.bindError !== undefined) return Promise.reject(bindFailure(this.options.host, this.options.port, Object.assign(new Error("injected bind failure"), { code: this.options.bindError })));
     return new Promise((resolve, reject) => {
       const onError = (error: NodeJS.ErrnoException) => reject(bindFailure(this.options.host, this.options.port, error));
       this.server.once("error", onError);

@@ -3,7 +3,7 @@
 // retries (2 s, 8 s) only before anything was yielded; the step counter advances only after a completed stream.
 // Difference G5: the account is refreshed proactively before the call (source used bare loadActive); the 401 retry
 // additionally requires that nothing was yielded yet.
-import { ProviderAuthRequiredError } from "@accounts-proxy/core/domain/errors.ts";
+import { ProviderAuthRequiredError, QuotaExhaustedError } from "@accounts-proxy/core/domain/errors.ts";
 import type { ClockPort, LoggerPort, RandomPort, TimerPort } from "@accounts-proxy/core/ports/outbound/system.ts";
 import { activeProject } from "@accounts-proxy/provider-antigravity/domain/account.ts";
 import { LOCATION_RETRY_BACKOFF_MS } from "@accounts-proxy/provider-antigravity/domain/constants.ts";
@@ -31,7 +31,7 @@ export class AntigravityRunner extends AntigravityRunnerPort {
     private readonly timer: TimerPort,
     private readonly logger: LoggerPort,
     private readonly locationBackoffMs: readonly number[] = LOCATION_RETRY_BACKOFF_MS,
-    private readonly advertisedQuota?: (modelWireId: string) => QuotaAdvert | undefined,
+    private readonly advertisedQuota?: (modelWireId: string) => QuotaAdvert | undefined | Promise<QuotaAdvert | undefined>,
   ) {
     super();
   }
@@ -71,7 +71,8 @@ export class AntigravityRunner extends AntigravityRunnerPort {
           await this.timer.sleep(backoff);
           continue;
         }
-        const warning = mismatchWarning(input.modelWireId, project, error, this.advertisedQuota?.(input.modelWireId));
+        const advert = error instanceof QuotaExhaustedError ? await this.advertisedQuota?.(input.modelWireId) : undefined;
+        const warning = mismatchWarning(input.modelWireId, project, error, advert);
         if (warning !== undefined) this.logger.warn(warning);
         throw error;
       }

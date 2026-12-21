@@ -247,6 +247,12 @@ describe("mapping onto the upstream request", () => {
     expect(contents[2]!.parts.map((p) => (p["functionResponse"] as { name: string }).name)).toEqual(["a", "b", "e"]);
   });
 
+  test("a non-Gemini target names an orphan response with ap_call_<n>", async () => {
+    const answer = await call({ contents: [user("q"), { role: "user", parts: [{ functionResponse: { name: "orphan", response: {} } }] }] }, { model: "claude-sonnet-5-5-low" });
+    expect(answer.status).toBe(200);
+    expect(JSON.stringify(sent()["contents"])).toContain("ap_call_");
+  });
+
   test("law 6 applies only to Gemini models: an unsigned call to another model is kept", async () => {
     const answer = await call({ contents: [user("q"), { role: "model", parts: [{ functionCall: { id: "t1", name: "f", args: {} } }] }, { role: "user", parts: [{ functionResponse: { id: "t1", name: "f", response: {} } }] }] }, { model: "claude-sonnet-5-5-low" });
     expect([answer.status, answer.headers.get("x-proxy-dropped")]).toEqual([200, null]);

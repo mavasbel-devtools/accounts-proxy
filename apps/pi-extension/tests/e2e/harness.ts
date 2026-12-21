@@ -12,7 +12,10 @@ import type { PiProviderConfig } from "@accounts-proxy/pi-extension/ports/outbou
 const registered: { readonly id: string; readonly config: PiProviderConfig }[] = [];
 const warnings: string[] = [];
 const api: PiExtensionApi = {
-  registerProvider: (id, config) => void registered.push({ id, config }),
+  registerProvider: (id, config) => {
+    if (process.env["PI_HARNESS_REGISTER_THROW"] === "string") throw "boom string";
+    registered.push({ id, config });
+  },
 };
 
 const originalWrite = process.stderr.write.bind(process.stderr);

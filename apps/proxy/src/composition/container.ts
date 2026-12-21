@@ -95,11 +95,10 @@ import { HelpCommand } from "@accounts-proxy/proxy/adapters/inbound/cli/help-com
 import type { HttpHandler } from "@accounts-proxy/proxy/adapters/inbound/http/http-handler.ts";
 import type { ErrorReporterPort } from "@accounts-proxy/core/ports/inbound/diagnostics.ts";
 import type { Driver } from "@accounts-proxy/proxy/adapters/inbound/driver.ts";
-import { MAX_BODY_BYTES, NodeHttpServer, bindFailure } from "@accounts-proxy/proxy/adapters/inbound/http/node-http-server.ts";
+import { MAX_BODY_BYTES, NodeHttpServer } from "@accounts-proxy/proxy/adapters/inbound/http/node-http-server.ts";
 import { RouteHandler } from "@accounts-proxy/proxy/adapters/inbound/http/route-handler.ts";
 import { ProcessShutdownSignal } from "@accounts-proxy/proxy/adapters/inbound/process-shutdown-signal.ts";
-import type { ShutdownSignal, Listening } from "@accounts-proxy/proxy/adapters/inbound/server.ts";
-import { Server } from "@accounts-proxy/proxy/adapters/inbound/server.ts";
+import type { ShutdownSignal } from "@accounts-proxy/proxy/adapters/inbound/server.ts";
 import { SystemBrowserLauncher } from "@accounts-proxy/proxy/adapters/outbound/browser-launcher.ts";
 import { FetchTransport, type FetchFunction } from "@accounts-proxy/proxy/adapters/outbound/fetch-transport.ts";
 import { DEFAULT_LOCK_OPTIONS, FileLock, vanishingStatFs, type FileLockOptions, type LockFs } from "@accounts-proxy/proxy/adapters/outbound/file-lock.ts";
@@ -484,7 +483,7 @@ export async function buildGraph(options: GraphOptions): Promise<ProviderGraph> 
   }
   let antigravity: AntigravityGraph | undefined;
   if (enabled.includes("antigravity")) {
-    const api = new AntigravityApiClient(transport, logger, seams.antigravityApi ?? DAILY_HOST, onOrigin(USERINFO_URL, seams.googleOAuth));
+    const api = new AntigravityApiClient(transport, logger, onOrigin(DAILY_HOST, seams.antigravityApi), onOrigin(USERINFO_URL, seams.googleOAuth));
     const oauth = new GoogleOAuthClient(transport, api, clock, random, logger, {
       authorizeUrl: onOrigin(GOOGLE_ENDPOINTS.authorizeUrl, seams.googleOAuth),
       tokenUrl: onOrigin(GOOGLE_ENDPOINTS.tokenUrl, seams.googleOAuth),
@@ -494,7 +493,7 @@ export async function buildGraph(options: GraphOptions): Promise<ProviderGraph> 
     modelLists.push(list);
     const catalog = new AntigravityCatalog(list, store);
     const antigravityState = new AntigravityState(state, random);
-    const runner = new AntigravityRunner(api, session, antigravityState, random, clock, timer, logger);
+    const runner = new AntigravityRunner(api, session, antigravityState, random, clock, timer, logger, undefined, async (wireId) => (await catalog.descriptor(wireId))?.quota);
     antigravity = {
       oauth,
       api,
@@ -583,7 +582,7 @@ type RelayAgyDeps = {
  */
 function wireRelayAgy(deps: RelayAgyDeps): RelayAgyGraph {
   const { antigravity, seams, transport, store, state, clock, timer, random, lock, logger, maxAgeMs, modelLists } = deps;
-  const api = antigravity?.api ?? new AntigravityApiClient(transport, logger, seams.antigravityApi ?? DAILY_HOST, onOrigin(USERINFO_URL, seams.googleOAuth));
+  const api = antigravity?.api ?? new AntigravityApiClient(transport, logger, onOrigin(DAILY_HOST, seams.antigravityApi), onOrigin(USERINFO_URL, seams.googleOAuth));
   const session =
     antigravity?.session ??
     new AntigravitySession(
@@ -734,9 +733,7 @@ export async function buildCli(options: ContainerOptions): Promise<{ readonly co
   });
   const { handler, errors, refresh, ports } = buildRoutes(graph, options.home, options.entry);
   const daemonUrl = `http://${LOOPBACK_HOST}:${graph.config.port}`;
-  const server = options.listenError === undefined
-    ? new NodeHttpServer(handler, { host: options.listenHost, port: graph.config.port, maxBodyBytes: MAX_BODY_BYTES }, errors)
-    : new FailingServer(options.listenHost, graph.config.port, options.listenError);
+  const server = new NodeHttpServer(handler, { host: options.listenHost, port: graph.config.port, maxBodyBytes: MAX_BODY_BYTES, ...(options.listenError !== undefined ? { bindError: options.listenError } : {}) }, errors);
   const spend = new SpendReportService(new SpendLogReader(logsDirectoryOf(options.accounts.path)), () => graph.clock.now());
   const commands = proxyCommands(
     {
@@ -864,17 +861,3 @@ export async function main(argv: readonly string[]): Promise<number> {
 }
 
 
-/** Test hook (ACCOUNTS_PROXY_TEST_ACCOUNTS_ERROR): a bind failure with the injected errno, so the pass-through side of the listen mapping is reachable in the e2e tier. */
-class FailingServer extends Server {
-  constructor(private readonly host: string, private readonly port: number, private readonly code: string) {
-    super();
-  }
-
-  start(): Promise<Listening> {
-    return Promise.reject(bindFailure(this.host, this.port, Object.assign(new Error("injected bind failure"), { code: this.code })));
-  }
-
-  stop(): Promise<void> {
-    return Promise.resolve();
-  }
-}

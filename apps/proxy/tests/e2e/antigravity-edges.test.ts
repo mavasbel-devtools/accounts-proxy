@@ -102,6 +102,33 @@ function chunked(...pieces: string[]): Response {
   );
 }
 
+describe("quota mismatch warning", () => {
+  test("a 429 while the catalog advertises remaining quota logs the mismatch warning and surfaces the 429", async () => {
+    home = await makeHome();
+    await login();
+    upstreams.script("/v1internal:fetchAvailableModels", () =>
+      jsonResponse({
+        models: {
+          "gemini-3.6-flash-low": {
+            displayName: "Flash",
+            maxTokens: 1000,
+            maxOutputTokens: 100,
+            supportsThinking: true,
+            thinkingBudget: 8000,
+            model: "MODEL_PLACEHOLDER_M1",
+            quotaInfo: { remainingFraction: 0.75, resetTime: "2026-12-31T00:00:00Z" },
+          },
+        },
+      }),
+    );
+    upstreams.script(GENERATE, () => jsonResponse({ error: { code: 429, message: "quota", status: "RESOURCE_EXHAUSTED" } }, 429, { "retry-after": "60" }));
+    const s = await serve();
+    const answer = await generate(s, hello);
+    expect(answer.status).toBe(429);
+    expect(await loggedEventually(home!, "while the advertised quota is 75%")).toContain("while the advertised quota is 75%");
+  });
+});
+
 describe("stream shapes", () => {
   test("SSE framing: comments, field-only lines, unspaced values, other fields, data-less events, a CR split from its LF, [DONE]", async () => {
     home = await makeHome();

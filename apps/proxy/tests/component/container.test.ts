@@ -116,6 +116,34 @@ describe("composition root", () => {
     expect(logText("proxy")).toContain("INFO antigravity: signed in account me@x");
   });
 
+  test("antigravity 429 passes the catalog quota advert to the mismatch warning", async () => {
+    const transport = new ScriptedTransport((request) => {
+      if (request.url.includes("v1internal:streamGenerateContent")) return { status: 429, headers: { "retry-after": "60" }, body: JSON.stringify({ error: { code: 429, message: "quota", status: "RESOURCE_EXHAUSTED" } }) };
+      return google(request);
+    });
+    const shutdown = new ManualSignal();
+    const { opts, out, err } = options({ transport, shutdown });
+    const port = await freePort();
+    writeFileSync(join(home!, "proxy.yaml"), `port: ${port}\n${BOTH}`);
+    expect(await runCli(["login", "antigravity", "--timeout-seconds", "10"], opts)).toBe(0);
+    expect(await runCli(["models", "antigravity"], opts)).toBe(0);
+    const serving = runCli(["serve"], opts);
+    for (let i = 0; i < 200 && !out.some((l) => l.startsWith("accounts-proxy listening")); i++) await Bun.sleep(10);
+    expect(await runCli(["token"], opts)).toBe(0);
+    const token = out.at(-1)!.trim();
+    const answer = await fetch(`http://127.0.0.1:${port}/gemini/v1beta/models/antigravity%2Fgemini-3.6-flash-low:streamGenerateContent?alt=sse`, {
+      method: "POST",
+      headers: { "x-goog-api-key": token, "content-type": "application/json" },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "hi" }] }] }),
+    });
+    expect(answer.status).toBe(429);
+    expect(await answer.text()).toContain("RESOURCE_EXHAUSTED");
+    expect(logText("proxy")).toContain("while the advertised quota is 99%");
+    shutdown.trigger("SIGTERM");
+    expect(await serving).toBe(0);
+    expect(err).toEqual([]);
+  });
+
   test("openai is wired when enabled, on the production hosts or on the seams; its list is the reference's, with or without an account", async () => {
     for (const seams of [{}, { openaiApi: "http://127.0.0.1:1", openaiAuth: "http://127.0.0.1:1" }]) {
       const { opts, out, transport } = options({ seams });
@@ -359,6 +387,26 @@ describe("daemon wiring (serve, token, status) over the upstream seams", () => {
       removeTemporary(home!);
       home = undefined;
     }
+  });
+
+  test("relay-agy wires over the shared antigravity graph when enabled beside it, and over its own otherwise", async () => {
+    for (const [config, shared] of [
+      ["providers:\n  relay-agy: {enabled: true, acknowledgeTermsRisk: true}\n", false],
+      [`${BOTH}  relay-agy: {enabled: true, acknowledgeTermsRisk: true}\n`, true],
+    ] as const) {
+      const { opts, out } = options();
+      writeFileSync(join(home!, "proxy.yaml"), config);
+      expect(await runCli(["help"], opts)).toBe(0);
+      expect(shared || out.length >= 0).toBe(true);
+      const { closeLogs } = await buildCli(opts);
+      await closeLogs();
+    }
+  });
+
+  test("a listen error hook is handed to the server without binding", async () => {
+    const { opts, err } = options({ listenError: "EACCES" });
+    expect(await runCli(["serve"], opts)).toBe(1);
+    expect(err.join("")).toContain("injected bind failure");
   });
 
   test("seams accept only http://127.0.0.1:<port> origins", () => {

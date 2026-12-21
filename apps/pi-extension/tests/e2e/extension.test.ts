@@ -282,6 +282,45 @@ describe("pi extension", () => {
     }
   });
 
+  test("a non-JSON proxy error answer names the status text [feature=pi-extension use-case=uc-pi-4 tier=e2e polarity=negative]", async () => {
+    const box: { url: string } = { url: "" };
+    const stub = serveStub(
+      () => ({
+        auth: { command: ["false"], env: "ACCOUNTS_PROXY_TOKEN" },
+        config: { url: `${box.url}/pi/models.json` },
+      }),
+      () => new Response("not json", { status: 503, statusText: "Service Unavailable", headers: { "content-type": "text/plain" } }),
+    );
+    box.url = stub.url;
+    try {
+      const summary = await runHarness({ ACCOUNTS_PROXY_URL: stub.url, ACCOUNTS_PROXY_TOKEN: "stub-token" });
+      expect(summary.registered).toEqual([]);
+      expect(summary.warnings).toHaveLength(1);
+      expect(summary.warnings[0]).toContain("answered 503: Service Unavailable");
+    } finally {
+      stub.stop();
+    }
+  });
+
+  test("a non-Error thrown while registering warns with its string value [feature=pi-extension use-case=uc-pi-4 tier=e2e polarity=negative]", async () => {
+    const box: { url: string } = { url: "" };
+    const stub = serveStub(
+      () => ({
+        auth: { command: ["false"], env: "ACCOUNTS_PROXY_TOKEN" },
+        config: { url: `${box.url}/pi/models.json` },
+      }),
+      () => ({ providers: { "ap-fleeting": { models: [{ id: "f1" }] } } }),
+    );
+    box.url = stub.url;
+    try {
+      const summary = await runHarness({ ACCOUNTS_PROXY_URL: stub.url, ACCOUNTS_PROXY_TOKEN: "stub-token", PI_HARNESS_REGISTER_THROW: "string" });
+      expect(summary.registered).toEqual([]);
+      expect(summary.warnings).toEqual(["accounts-proxy: boom string; no ap- providers registered\n"]);
+    } finally {
+      stub.stop();
+    }
+  });
+
   test("a providers list instead of a providers object warns once and registers nothing [feature=pi-extension use-case=uc-pi-4 tier=e2e polarity=negative]", async () => {
     const box: { url: string } = { url: "" };
     const stub = serveStub(

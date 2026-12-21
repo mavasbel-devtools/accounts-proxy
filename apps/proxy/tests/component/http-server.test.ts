@@ -188,6 +188,7 @@ describe("NodeHttpServer", () => {
     });
     expect(streamed.status).toBe(413);
     expect(await (await fetch(`${url}/b`, { method: "POST", body: "small" })).text()).toBe("small");
+    expect(await (await fetch(`${url}/b`, { method: "POST", body: "0123456789" })).text()).toBe("0123456789");
     expect(await (await fetch(`${url}/b`)).text()).toBe("");
   });
 
@@ -197,6 +198,12 @@ describe("NodeHttpServer", () => {
     const error = await busy.start().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(PortInUseError);
     expect((error as PortInUseError).message).toBe(`127.0.0.1:${listening.port} is already in use (another accounts-proxy, or another program); choose another port in proxy.yaml`);
+  });
+
+  test("bindError injects a bind failure without opening a socket", async () => {
+    const server = new NodeHttpServer(new Scripted(async () => ({ status: 204, headers: {}, body: once("") })), { host: "127.0.0.1", port: 4141, maxBodyBytes: 1, bindError: "EACCES" }, new LoggingErrorReporter(new MemoryLogger()));
+    const error = await server.start().catch((e: unknown) => e);
+    expect((error as NodeJS.ErrnoException).code).toBe("EACCES");
   });
 
   test("bindFailure: a taken port becomes PortInUseError; any other bind error is passed through", () => {
