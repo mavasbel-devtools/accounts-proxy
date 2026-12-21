@@ -21,11 +21,11 @@ The feature makes the proxy describe itself to pi, as it already does for openco
 
 ## 2. Features and use cases
 
-Tags: `feature=<id>`, `use-case=<id>`, `dependency=<none|pi|claude|antigravity|openai|openrouter|opencode|opencode-go|cheaper-inference>`.
+Tags: `feature=<id>`, `use-case=<id>`, `dependency=<none|pi|claude|antigravity|relay-agy|openai|openrouter|opencode|opencode-go|cheaper-inference>`.
 Every use case has a positive and a negative scenario in every tier that covers it.
 
 Dependencies per use case (read by `scripts/gate/granularity-report.ts`): uc-pi-1, uc-pi-2, uc-pi-3 → none;
-uc-pi-4, uc-pi-6 → `pi`; uc-pi-5 → `pi`, `claude`, `antigravity`, `openai`, `openrouter`, `opencode`, `opencode-go`,
+uc-pi-4, uc-pi-6 → `pi`; uc-pi-5 → `pi`, `claude`, `antigravity`, `relay-agy`, `openai`, `openrouter`, `opencode`, `opencode-go`,
 `cheaper-inference`;
 uc-pi-7 → none (proven end-to-end by uc-pi-5's antigravity tool turn, which is the scenario that exposed the law).
 

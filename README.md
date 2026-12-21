@@ -1,18 +1,18 @@
 # accounts-proxy
 
 A local daemon on `127.0.0.1` that serves the Anthropic Messages, OpenAI Chat Completions, OpenAI Responses and Gemini
-`generateContent` formats, and routes each request to one of seven providers: the subscription accounts `claude`,
-`antigravity` and `openai`, and the API-key gateways `openrouter`, `opencode`, `opencode-go` and `cheaper-inference`
-([AGENTS.md](AGENTS.md) §1, [providers reference](docs/reference/2026-10-17-19-26-providers.md)).
+`generateContent` formats, and routes each request to one of eight providers: the subscription accounts `claude`,
+`antigravity`, `relay-agy` and `openai`, and the API-key gateways `openrouter`, `opencode`, `opencode-go` and
+`cheaper-inference` ([AGENTS.md](AGENTS.md) §1, [providers reference](docs/reference/2026-10-17-19-26-providers.md)).
 
 ## Why it exists
 
 Existing command-line tools and SDKs each expect one provider's endpoint and one credential. The proxy gives them a
 single loopback endpoint that reuses the accounts the machine has already signed in to, keeps every credential in one
 file that no client can read, and answers in the client's own error format. A model accepts only the formats its
-provider serves natively; any other format answers `400 unsupported_feature`, because the proxy does not translate
-between formats (`apps/proxy/src/application/passthrough-service.ts`). Quota errors are surfaced with `retry-after` and
-there is no automatic account rotation ([AGENTS.md](AGENTS.md) §4).
+provider serves natively; any other format answers `400 unsupported_feature`, except `relay-agy`, which accepts all
+four formats and translates the turn at its seam ([relay law](AGENTS.md) §1). Quota errors are surfaced with
+`retry-after` and there is no automatic account rotation ([AGENTS.md](AGENTS.md) §4).
 
 ## Prerequisites
 
@@ -42,23 +42,43 @@ cp config/proxy.example.yaml .cache/proxy.yaml
 ```
 
 `config/proxy.example.yaml` documents every key: `port` (default 4141), `providers.<id>.enabled`,
-`providers.<id>.acknowledgeTermsRisk`, `aliases`, `modelListMaxAgeMinutes` and `logs`. The daemon reads
-`<repo>/.cache/proxy.yaml`; `ACCOUNTS_PROXY_HOME` moves the whole data directory, and `ACCOUNTS_PROXY_ACCOUNTS_FILE`
-moves the accounts file alone (`apps/proxy/src/composition/container.ts`, `defaultHome` and `accountsFileOf`). Without a
-`proxy.yaml` every provider is disabled
-(`apps/proxy/src/adapters/outbound/yaml-config-file.ts`).
+`providers.<id>.acknowledgeTermsRisk`, `aliases`, `modelListMaxAgeMinutes` and `logs`. Every provider starts only with
+`providers.<id>.enabled: true`; the four subscription providers (`claude`, `antigravity`, `relay-agy`, `openai`) also
+need `acknowledgeTermsRisk: true`. The daemon reads `<repo>/.cache/proxy.yaml`; `ACCOUNTS_PROXY_HOME` moves the whole
+data directory, and `ACCOUNTS_PROXY_ACCOUNTS_FILE` moves the accounts file alone
+(`apps/proxy/src/composition/container.ts`, `defaultHome` and `accountsFileOf`). Without a `proxy.yaml` every provider
+is disabled (`apps/proxy/src/adapters/outbound/yaml-config-file.ts`).
 
 Everything the proxy writes stays in the data directory: `accounts.json` (0600), `token.json`, `state/`, `locks/` and
 `logs/` ([AGENTS.md](AGENTS.md) §4, "Own data"). The directory is `.cache/`, which git ignores.
 
+## Connect providers
+
+All commands run from the repository root. The example configuration enables all eight providers; sign in to the ones
+you plan to use:
+
+| Provider | Kind | Sign-in command | Notes |
+|---|---|---|---|
+| `claude` | subscription | `bun run proxy login claude` | Browser OAuth; `--manual` prints a code for a headless host. Requires `acknowledgeTermsRisk: true`. |
+| `antigravity` | subscription | `bun run proxy login antigravity` | Google browser OAuth; creates the Google account used by `antigravity` and `relay-agy`. Requires `acknowledgeTermsRisk: true`. |
+| `relay-agy` | subscription relay | none of its own | Reuses the `antigravity` account; `login relay-agy` has no client and answers 503 `provider_disabled`. Requires `acknowledgeTermsRisk: true`. |
+| `openai` | subscription | `bun run proxy login openai` | Browser sign-in with ChatGPT; `--new` registers another account. Requires `acknowledgeTermsRisk: true`. |
+| `openrouter` | API-key gateway | `bun run proxy login openrouter` | Browser PKCE yields an API key; `--manual` is the headless page, `--key` reads an existing key at a hidden prompt. |
+| `opencode` | API-key gateway | `bun run proxy login opencode` | OpenCode Console device login; `--key` reads a service-account key at a hidden prompt. Shared with `opencode-go`. |
+| `opencode-go` | API-key gateway | none of its own | Reuses the `opencode` Console account (the workspace needs a Go subscription). |
+| `cheaper-inference` | API-key gateway | `bun run proxy login cheaper-inference` | API key at a hidden prompt, checked against the provider. |
+
+API keys are always entered at a hidden prompt, never as a command argument or environment variable. `account list`,
+`account use` and `account remove` manage multiple accounts per provider; the proxy never switches accounts by itself
+on a 429. The full per-provider upstream, route and media rules are in the
+[providers reference](docs/reference/2026-10-17-19-26-providers.md).
+
 ## Run
 
-All commands run from the repository root.
-
 ```sh
-bun run proxy login claude        # sign in; opens the browser, --manual for a headless host
 bun run proxy serve               # the daemon, on 127.0.0.1:4141
 bun run proxy token               # the proxy token a client sends
+bun run proxy status              # running state and enabled providers
 bun run proxy models              # every enabled provider's models
 ```
 
@@ -67,10 +87,109 @@ bun run proxy models              # every enabled provider's models
 `pi-config`, `serve`, `token`, `status`, `cost` and `help`
 (`apps/proxy/src/adapters/inbound/cli/commands/proxy-commands.ts`).
 
-Point a client at the endpoint for its format: `/anthropic`, `/openai` or `/gemini`, with `bun run proxy token` as the
-key. The exact base URLs, environment variables and per-format request fields are in the
+## Connect clients
+
+A model is `<provider>/<model>` or an alias from `proxy.yaml`. Point a client at the endpoint for its format and use
+`bun run --silent proxy token` as the key:
+
+| Client format | Base URL | Key carrier |
+|---|---|---|
+| Anthropic Messages | `http://127.0.0.1:4141/anthropic` (or `…/anthropic/v1`) | `x-api-key` |
+| OpenAI Chat Completions, Responses | `http://127.0.0.1:4141/openai/v1` | `Authorization: Bearer` |
+| Gemini `generateContent` | `http://127.0.0.1:4141/gemini` (or `…/gemini/v1beta`) | `x-goog-api-key` |
+
+The exact base URLs, environment variables and per-format request fields are in the
 [client setup reference](docs/reference/2026-10-17-19-26-client-setup.md) and the
-[format fields reference](docs/reference/2026-10-17-19-26-format-fields.md).
+[format fields reference](docs/reference/2026-10-17-19-26-format-fields.md). A model asked in a format it does not
+accept answers `400 unsupported_feature`; `relay-agy` models accept all four formats.
+
+### Environment variables for the pinned SDKs
+
+```sh
+export ANTHROPIC_BASE_URL=http://127.0.0.1:4141/anthropic
+export ANTHROPIC_API_KEY=$(bun run --silent proxy token)
+export OPENAI_BASE_URL=http://127.0.0.1:4141/openai/v1
+export OPENAI_API_KEY=$(bun run --silent proxy token)
+export GOOGLE_GEMINI_BASE_URL=http://127.0.0.1:4141/gemini
+export GEMINI_API_KEY=$(bun run --silent proxy token)
+```
+
+The model is still `<provider>/<model>`, given wherever the tool takes its model name. Each pinned SDK built with no
+options reads these variables; a tool that sets its own base URL or key in code does not.
+
+### opencode agent
+
+**Well-known login (recommended).** opencode reads the proxy's `/.well-known/opencode`, runs the token command for
+the key, keeps it in `ACCOUNTS_PROXY_TOKEN`, and loads `GET /opencode/config.json`:
+
+```sh
+opencode auth login http://127.0.0.1:4141
+opencode models
+opencode run -m ap-claude/claude-haiku-4-5-20251001 "Reply with OK."
+```
+
+- One opencode provider `ap-<provider>` exists per enabled proxy provider: `ap-claude`, `ap-antigravity`,
+  `ap-relay-agy`, `ap-openai`, `ap-openrouter`, `ap-opencode`, `ap-opencode-go`, `ap-cheaper-inference`.
+- Every model carries its route, limits, media, price and opencode's own variants (`#low`, `#high`, …); `antigravity`
+  and `relay-agy` have no variants because their thinking budget is the catalog's.
+- The first `opencode models` right after login can show no `ap-` provider while opencode is still loading the
+  configuration; the next call shows them.
+
+**Static file.** `bun run proxy opencode-config > providers.json` prints the same document for a config file; its
+`apiKey` is `{env:ACCOUNTS_PROXY_TOKEN}`, so export the token under that name. The full opencode setup and manual
+provider table are in the [client setup reference](docs/reference/2026-10-17-19-26-client-setup.md).
+
+### pi agent
+
+Run these commands from the repository root with the daemon running. pi 1.5.2 or newer is required.
+
+**Automatic (extension, recommended).** Install the extension shipped in this repository; pi records the path in
+`~/.pi/agent/settings.json` and registers every provider at startup:
+
+```sh
+pi install "$(pwd)/apps/pi-extension"
+pi --list-models ap-
+pi -p --model ap-claude/claude/claude-haiku-4-5-20251001 "Reply with exactly: OK."
+```
+
+The extension reads the manifest at `ACCOUNTS_PROXY_URL` (default `http://127.0.0.1:4141`), runs the manifest's token
+command once, keeps the token in `ACCOUNTS_PROXY_TOKEN` (an already-set value is kept), and calls
+`pi.registerProvider` once per available provider. When the daemon is down it warns once on stderr and pi still starts
+with no `ap-` provider. Try it without installing:
+
+```sh
+pi -e "$(pwd)/apps/pi-extension/src/main/extension.ts" --list-models ap-
+```
+
+**Static file.** `bun run proxy pi-config` prints the same document the daemon serves at `GET /pi/models.json`
+(one provider `ap-<provider>` per proxy provider, every model with its own `api` and `baseUrl`). Write it to pi's own
+file and export the token under the name the document's `apiKey` asks for:
+
+```sh
+bun run proxy pi-config > ~/.pi/agent/models.json   # re-run after catalog changes
+bun run proxy token                                  # export it as ACCOUNTS_PROXY_TOKEN for the session
+```
+
+**Choosing a model.** Always address a model as `ap-<provider>/<provider>/<model>` or select the provider with
+`--provider ap-<provider>`; a bare `openrouter/...` id resolves to pi's built-in OpenRouter provider, not the proxy.
+Append the thinking suffix `:high` (or another level the model's `thinkingLevelMap` names) for a thinking turn; an
+`ap-relay-agy` model takes no suffix, because pi sends no `thinkingConfig` there and the catalog's budget is used (the
+same rule as `antigravity`):
+
+```sh
+pi --list-models ap-
+pi -p --model ap-openrouter/openrouter/nvidia/nemotron-3.5-lightning:free "Reply with exactly: OK."
+pi -p --model ap-relay-agy/relay-agy/gemini-3.5-flash-lite "Reply with exactly: OK."
+```
+
+Configuration rules P1–P7 are in the
+[pi configuration rules reference](docs/reference/2026-11-16-13-12-pi-config-rules.md). Live pi verification runs
+against the signed-in daemon with the providers enabled:
+
+```sh
+bun run test:live
+ACCOUNTS_PROXY_LIVE=1 bun test apps/pi-extension/tests/live/pi-relay-agy.test.ts
+```
 
 ## Test
 
@@ -122,16 +241,16 @@ The full module tree, the ports and adapters, and the failure modes are in
 ## Format × provider matrix
 
 One row per inbound format, one column per provider. `native` means the provider serves that format itself; `—` means
-the format answers `400 unsupported_feature`; `near-native` means the request is carried in the provider's own envelope.
-The same matrix is drawn on the architecture diagram's fourth page, and `apps/proxy/tests/unit/docs-in-step.test.ts`
-keeps the two equal.
+the format answers `400 unsupported_feature`; `near-native` means the request is carried in the provider's own envelope;
+`translated` means `relay-agy` accepts the format and translates the turn at its seam. The same matrix is drawn on the
+architecture diagram's fourth page, and `apps/proxy/tests/unit/docs-in-step.test.ts` keeps the two equal.
 
-| Inbound format \ Provider | claude | antigravity | openai | openrouter | opencode | opencode-go | cheaper-inference |
-|---|---|---|---|---|---|---|---|
-| Anthropic Messages | native | — | — | native | native per model | native per model | native per model |
-| OpenAI Chat Completions | — | — | — | native | native per model | native per model | native per model |
-| OpenAI Responses | — | — | native | native | native per model | native per model | native per model |
-| Gemini generateContent | — | near-native | — | — | native per model | native per model | — |
+| Inbound format \ Provider | claude | antigravity | relay-agy | openai | openrouter | opencode | opencode-go | cheaper-inference |
+|---|---|---|---|---|---|---|---|---|
+| Anthropic Messages | native | — | translated | — | native | native per model | native per model | native per model |
+| OpenAI Chat Completions | — | — | translated | — | native | native per model | native per model | native per model |
+| OpenAI Responses | — | — | translated | native | native | native per model | native per model | native per model |
+| Gemini generateContent | — | near-native | translated | — | — | native per model | native per model | — |
 
 ## License
 

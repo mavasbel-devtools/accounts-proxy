@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, setDefaultTimeout, te
 import { join } from "node:path";
 import { E2E_TEST_TIMEOUT_MS } from "@accounts-proxy/scripts/gate/run-tests.ts";
 import { removeTemporary } from "@accounts-proxy/test-support/temporary.ts";
-import { makeHome, runProxy, startDaemon, type Daemon, type Home } from "@accounts-proxy/test-support/e2e/proxy-process.ts";
+import { makeHome, runProxy, startDaemon, startSignedInDaemon, type Daemon, type Home } from "@accounts-proxy/test-support/e2e/proxy-process.ts";
 import { ReplayUpstreams } from "@accounts-proxy/test-support/e2e/upstreams.ts";
 
 setDefaultTimeout(E2E_TEST_TIMEOUT_MS);
@@ -26,6 +26,7 @@ const ALL = [
   "providers:",
   "  claude: {enabled: true, acknowledgeTermsRisk: true}",
   "  antigravity: {enabled: true, acknowledgeTermsRisk: true}",
+  "  relay-agy: {enabled: true, acknowledgeTermsRisk: true}",
   "  openai: {enabled: true, acknowledgeTermsRisk: true}",
   "  openrouter: {enabled: true}",
   "  opencode: {enabled: true}",
@@ -175,6 +176,21 @@ describe("pi extension", () => {
     } finally {
       stub.stop();
     }
+  });
+
+  test("relay-agy registers and refreshes from the shared antigravity account [feature=pi-extension use-case=uc-pi-4 tier=e2e polarity=positive]", async () => {
+    const signed = await startSignedInDaemon(upstreams.seamEnv(), ALL);
+    home = signed.home;
+    daemon = signed.daemon;
+    const doc = await documentOf(signed.token);
+    expect(Object.keys(doc.providers)).toContain("ap-relay-agy");
+    const summary = await runHarness({ ACCOUNTS_PROXY_URL: signed.daemon.url });
+    expect(summary.warnings).toEqual([]);
+    expect(summary.registered).toContain("ap-relay-agy");
+    expect(summary.models["ap-relay-agy"]).toBe(doc.providers["ap-relay-agy"]!.models.length);
+    const relay = summary.refresh.find((entry) => entry.id === "ap-relay-agy");
+    expect(relay).toBeDefined();
+    if (relay !== undefined && "models" in relay) expect(relay.models).toEqual(doc.providers["ap-relay-agy"]!.models.map((model) => model.id));
   });
 
   test("refresh returns the registered models [feature=pi-extension use-case=uc-pi-6 tier=e2e polarity=positive]", async () => {

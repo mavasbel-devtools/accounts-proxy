@@ -40,7 +40,7 @@ const MINIMAL_FLAGS = [
   "--no-session",
 ] as const;
 
-const PROVIDERS = ["ap-claude", "ap-antigravity", "ap-openai", "ap-openrouter", "ap-opencode", "ap-opencode-go", "ap-cheaper-inference"] as const;
+const PROVIDERS = ["ap-claude", "ap-antigravity", "ap-relay-agy", "ap-openai", "ap-openrouter", "ap-opencode", "ap-opencode-go", "ap-cheaper-inference"] as const;
 
 const agentDirs: string[] = [];
 afterEach(() => {

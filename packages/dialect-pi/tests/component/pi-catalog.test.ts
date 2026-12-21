@@ -93,6 +93,14 @@ describe("PiConfigCodec over the reference catalog", () => {
       }
     }
     expect(Object.keys(providers)).toHaveLength(counts.length);
+    expect(providers["ap-relay-agy"]).toBeDefined();
+    const relayModels = providers["ap-relay-agy"]!.models;
+    expect(relayModels.length).toBeGreaterThan(0);
+    for (const model of relayModels) {
+      expect(model["reasoning"]).toBe(false);
+      expect(model["thinkingLevelMap"]).toBeUndefined();
+      expect(model["compat"]).toBeUndefined();
+    }
   });
 
   test("a catalog whose models all lack formats yields an empty models list that still validates, and a format-less model is absent (0 routed of 2) [feature=pi-inference use-case=uc-pi-5 tier=component polarity=negative]", () => {

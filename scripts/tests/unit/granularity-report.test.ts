@@ -198,6 +198,7 @@ describe("granularity report", () => {
       "pi",
       "claude",
       "antigravity",
+      "relay-agy",
       "openai",
       "openrouter",
       "opencode",

@@ -22,6 +22,12 @@ const doc = new PiConfigCodec().config([
     m("openrouter", "plain-chat", { formats: ["openai-chat"], input: ["text"], contextWindow: 1000, maxOutputTokens: 100 }),
     m("openrouter", "audio-only", { formats: ["openai-chat"], input: ["audio"] }),
   ]),
+  c("relay-agy", [
+    m("relay-agy", "relay-anthropic", { formats: ["anthropic-messages"] }),
+    m("relay-agy", "relay-chat", { formats: ["openai-chat"] }),
+    m("relay-agy", "relay-responses", { formats: ["openai-responses"] }),
+    m("relay-agy", "relay-gemini", { formats: ["gemini"] }),
+  ]),
   c("claude", [m("claude", "missing", { formats: ["anthropic-messages"] })], "unavailable"),
 ], at);
 console.log(JSON.stringify(doc));
@@ -35,6 +41,18 @@ describe("pi config codec over the full matrix", () => {
     expect(exit).toBe(0);
     const providers = (JSON.parse(stdout) as { providers: Record<string, { models: { id: string; [k: string]: unknown }[] }> }).providers;
     expect(providers["ap-claude"]).toBeUndefined();
+    const relay = providers["ap-relay-agy"]!.models;
+    expect(relay.map((m) => [m.id, m["api"], m["baseUrl"]])).toEqual([
+      ["relay-agy/relay-anthropic", "anthropic-messages", "http://127.0.0.1:4141/anthropic"],
+      ["relay-agy/relay-chat", "openai-completions", "http://127.0.0.1:4141/openai/v1"],
+      ["relay-agy/relay-responses", "openai-responses", "http://127.0.0.1:4141/openai/v1"],
+      ["relay-agy/relay-gemini", "google-generative-ai", "http://127.0.0.1:4141/gemini/v1beta"],
+    ]);
+    for (const model of relay) {
+      expect(model["reasoning"]).toBe(false);
+      expect(model["thinkingLevelMap"]).toBeUndefined();
+      expect(model["compat"]).toBeUndefined();
+    }
     expect(providers["ap-openrouter"]!.models.map((m) => m.id)).toEqual([
       "openrouter/anthropic/claude",
       "openrouter/openai/gpt",
