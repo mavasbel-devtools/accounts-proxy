@@ -39,10 +39,14 @@ export const RENEWAL_RETRY_AFTER_MS = 30_000;
 export const EMPTY_POOL: AccountPool = { accounts: [] };
 
 /**
- * Providers that use another provider's accounts (plan P4.6 amendment A, decision K2): one OpenCode Console sign-in or
- * key serves both `opencode` and `opencode-go`, so Go's accounts are the ones stored for `opencode`.
+ * Providers that use another provider's accounts: one OpenCode Console sign-in or key serves both `opencode` and
+ * `opencode-go`, so Go's accounts are the ones stored for `opencode` (plan P4.6 amendment A, decision K2); and
+ * `relay-agy` uses the Google accounts stored for `antigravity` (antigravity account roster plan).
  */
-const ACCOUNT_OWNER: Readonly<Partial<Record<ProviderId, ProviderId>>> = { "opencode-go": "opencode" };
+const ACCOUNT_OWNER: Readonly<Partial<Record<ProviderId, ProviderId>>> = {
+  "opencode-go": "opencode",
+  "relay-agy": "antigravity",
+};
 
 /** The provider whose account store `provider` uses. */
 export function accountOwner(provider: ProviderId): ProviderId {

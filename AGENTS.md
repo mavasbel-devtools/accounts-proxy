@@ -62,6 +62,7 @@ held only after P5 was cancelled on 2026-10-14 and its translation-only code rem
 | Law | Origin |
 |---|---|
 | Antigravity `thinkingConfig.thinkingBudget` = the catalog's `thinkingBudget`, verbatim (catalog-exact) | opencode-antigravity-auth `ModelCatalogService.ts:84-99` |
+| Antigravity / `relay-agy` model list: `v1internal:fetchAvailableModels` carries the measured agy CLI User-Agent `antigravity/cli/1.6.3 (aidev_client; os_type=linux; arch=amd64; cl=1050865876; auth_method=consumer)` (request body `{}`); every other upstream call keeps the pinned IDE `USER_AGENT`; the upstream gate returns 40 models with the CLI UA vs 18 with the IDE UA on the same account | [UA capture](docs/reference/2026-12-23-10-08-antigravity-account-roster-ua/measurement.json), [root cause](docs/design/2026-12-22-22-53-antigravity-account-roster-root-cause.md) |
 | Antigravity int64 `sessionId` stays a decimal string end to end (never `Number()`) | `TrajectoryStateService.ts:64-73` |
 | Claude `thinking` is rebuilt from scratch, which strips `thinking.adaptive.block_binding` and every extra key | opencode-claude-auth `RequestTransformService.ts:256-281` |
 | Claude prefill guard L1/L2/L3 (no trailing assistant/tool; orphan tool results rebuilt or dropped) | `RequestTransformService.ts:86-166` |

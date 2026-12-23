@@ -10,7 +10,7 @@ import { SseCodec } from "@accounts-proxy/core/domain/services/event-stream.ts";
 import type { LoggerPort } from "@accounts-proxy/core/ports/outbound/system.ts";
 import type { HttpTransportPort } from "@accounts-proxy/core/ports/outbound/transport.ts";
 import type { AuthTokens } from "@accounts-proxy/provider-antigravity/domain/account.ts";
-import { IDE_METADATA, USER_AGENT } from "@accounts-proxy/provider-antigravity/domain/constants.ts";
+import { IDE_METADATA, MODEL_LIST_USER_AGENT, USER_AGENT } from "@accounts-proxy/provider-antigravity/domain/constants.ts";
 import type { StreamEnvelope } from "@accounts-proxy/provider-antigravity/domain/generate.ts";
 import { asResponseEnvelope, outerEnvelope, upstreamFailure, type GenerateParams } from "@accounts-proxy/provider-antigravity/domain/upstream.ts";
 import { AntigravityApiPort } from "@accounts-proxy/provider-antigravity/ports/outbound/antigravity.ts";
@@ -51,7 +51,7 @@ export class AntigravityApiClient extends AntigravityApiPort {
   }
 
   fetchAvailableModels(tokens: AuthTokens): Promise<Record<string, unknown>> {
-    return this.call("fetchAvailableModels", tokens, {});
+    return this.call("fetchAvailableModels", tokens, {}, MODEL_LIST_USER_AGENT);
   }
 
   retrieveUserQuotaSummary(tokens: AuthTokens): Promise<Record<string, unknown>> {
@@ -105,11 +105,11 @@ export class AntigravityApiClient extends AntigravityApiPort {
     }
   }
 
-  private async call(op: string, tokens: AuthTokens, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  private async call(op: string, tokens: AuthTokens, body: Record<string, unknown>, userAgent: string = USER_AGENT): Promise<Record<string, unknown>> {
     const res = await this.transport.send({
       method: "POST",
       url: `${this.host}/v1internal:${op}`,
-      headers: { "content-type": "application/json", authorization: bearer(tokens), "user-agent": USER_AGENT },
+      headers: { "content-type": "application/json", authorization: bearer(tokens), "user-agent": userAgent },
       body: JSON.stringify(body),
     });
     const text = await readAll(res.body);

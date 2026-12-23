@@ -1,0 +1,81 @@
+{
+  "schema": "accounts-proxy.antigravity-account-roster-measurement.v1",
+  "measuredAt": "2026-12-22T22:27:00-06:00",
+  "endpoint": "POST https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels",
+  "accounts": {
+    "proxyActive": "redacted-outlook-account",
+    "agyActive": "redacted-epistelabs-account"
+  },
+  "agyModels": [
+    "claude-opus-5-5-high",
+    "claude-opus-5-5-low",
+    "claude-opus-5-5-medium",
+    "claude-sonnet-5-5-high",
+    "claude-sonnet-5-5-low",
+    "claude-sonnet-5-5-medium",
+    "gemini-4-carbon-high",
+    "gemini-4-carbon-low",
+    "gemini-4-carbon-medium",
+    "gemini-4-hydrogen-high",
+    "gemini-4-hydrogen-low",
+    "gemini-4-hydrogen-medium",
+    "gemini-4-hydrogen-xhigh",
+    "gemini-4-neon-high",
+    "gemini-4-neon-low",
+    "gemini-4-neon-medium",
+    "gemini-4-neon-xhigh",
+    "gemini-helium-high",
+    "gemini-helium-low",
+    "gemini-helium-medium",
+    "gemini-helium-xhigh",
+    "gemini-pro-orchestrator",
+    "gemini-pro-orchestrator-neon"
+  ],
+  "proxyModels": [
+    "gemini-nano-banana-3",
+    "claude-opus-5-5-low",
+    "gemini-4-hydrogen-sonar",
+    "gemini-3.8-flash-tiered",
+    "tab_flash_lite_preview",
+    "claude-opus-5-5-medium",
+    "claude-sonnet-5-5-high",
+    "gemini-3.1-flash-lite",
+    "claude-opus-5-5-high",
+    "tab_jump_flash_lite_preview",
+    "gemini-3.1-flash-image",
+    "claude-sonnet-5-5-low",
+    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
+    "claude-sonnet-5-5-medium",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash-thinking",
+    "gemini-3-flash"
+  ],
+  "uaProbeOnProxyAccount": {
+    "userAgents": [
+      "antigravity/ide/2.5.5 (aidev_client; os_type=linux; arch=amd64)",
+      "antigravity/headless-cli/1.5.30 (aidev_client; os_type=darwin; arch=arm64)",
+      "antigravity/headless-cli/1.5.30 (os_type=darwin; arch=arm64)",
+      "antigravity-cli/1.5.30 (aidev_client; os_type=darwin; arch=arm64)",
+      "antigravity/ide/1.5.30 (aidev_client; os_type=darwin; arch=arm64)",
+      "antigravity-client/1.5.30 (aidev_client; os_type=darwin; arch=arm64)",
+      "antigravity/ide/2.5.5 (aidev_client; os_type=darwin; arch=arm64)",
+      "antigravity/ide/2.6.0 (aidev_client; os_type=darwin; arch=arm64)",
+      "antigravity/ide/2.10.0 (aidev_client; os_type=darwin; arch=arm64)"
+    ],
+    "observedModelCount": 18,
+    "observedNeon": false,
+    "observedHelium": false
+  },
+  "commands": [
+    "/Users/mavasbel/.local/bin/agy models 2>/dev/null | cut -f1 | sort",
+    "bun run proxy account list relay-agy",
+    "bun run proxy models antigravity",
+    "bun run proxy models relay-agy"
+  ],
+  "limitations": [
+    "The sanitized measurement records the observed model ids and counts; raw upstream bodies were not retained.",
+    "The UA probes used the proxy account's refreshed token; they do not prove a different OAuth client or request metadata on the same account.",
+    "The agy account's full fetchAvailableModels JSON body was not captured; the model id list came from agy models."
+  ]
+}

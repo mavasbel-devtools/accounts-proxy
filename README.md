@@ -61,7 +61,7 @@ you plan to use:
 |---|---|---|---|
 | `claude` | subscription | `bun run proxy login claude` | Browser OAuth; `--manual` prints a code for a headless host. Requires `acknowledgeTermsRisk: true`. |
 | `antigravity` | subscription | `bun run proxy login antigravity` | Google browser OAuth; creates the Google account used by `antigravity` and `relay-agy`. Requires `acknowledgeTermsRisk: true`. |
-| `relay-agy` | subscription relay | none of its own | Reuses the `antigravity` account; `login relay-agy` has no client and answers 503 `provider_disabled`. Requires `acknowledgeTermsRisk: true`. |
+| `relay-agy` | subscription relay | none of its own | Reuses the `antigravity` account and pool (`account list/use/remove relay-agy` act on the `antigravity` accounts); `login relay-agy` has no client and answers 503 `provider_disabled`. Requires `acknowledgeTermsRisk: true`. |
 | `openai` | subscription | `bun run proxy login openai` | Browser sign-in with ChatGPT; `--new` registers another account. Requires `acknowledgeTermsRisk: true`. |
 | `openrouter` | API-key gateway | `bun run proxy login openrouter` | Browser PKCE yields an API key; `--manual` is the headless page, `--key` reads an existing key at a hidden prompt. |
 | `opencode` | API-key gateway | `bun run proxy login opencode` | OpenCode Console device login; `--key` reads a service-account key at a hidden prompt. Shared with `opencode-go`. |
@@ -69,7 +69,12 @@ you plan to use:
 | `cheaper-inference` | API-key gateway | `bun run proxy login cheaper-inference` | API key at a hidden prompt, checked against the provider. |
 
 API keys are always entered at a hidden prompt, never as a command argument or environment variable. `account list`,
-`account use` and `account remove` manage multiple accounts per provider; the proxy never switches accounts by itself
+`account use` and `account remove` manage multiple accounts per provider; `relay-agy` accepts the same three commands
+and shares the `antigravity` Google account pool (one store), while `login relay-agy` has no client. The upstream
+model roster follows the active shared account and the upstream User-Agent gate: the proxy sends the measured agy
+CLI User-Agent on the model-list request only (all other calls keep the IDE User-Agent), so `antigravity` and
+`relay-agy` list the active account's full roster, and switching the active account changes both lists after
+`bun run proxy models --refresh`. The proxy never switches accounts by itself
 on a 429. The full per-provider upstream, route and media rules are in the
 [providers reference](docs/reference/2026-10-17-19-26-providers.md).
 

@@ -27,7 +27,7 @@ import { AntigravityState, SESSION_ID_KEY, SIGNATURES_KEY } from "@accounts-prox
 import { GoogleOAuthClient, PRODUCTION_ENDPOINTS } from "@accounts-proxy/provider-antigravity/adapters/outbound/google-oauth-client.ts";
 import { withActive } from "@accounts-proxy/provider-antigravity/adapters/outbound/with-active.ts";
 import { fromCredential, toCredential, type AntigravityAccount, type AuthTokens } from "@accounts-proxy/provider-antigravity/domain/account.ts";
-import { CLIENT_ID, CLIENT_SECRET, DAILY_HOST, SCOPES, SUCCESS_REDIRECT, USER_AGENT, USERINFO_URL } from "@accounts-proxy/provider-antigravity/domain/constants.ts";
+import { CLIENT_ID, CLIENT_SECRET, DAILY_HOST, MODEL_LIST_USER_AGENT, SCOPES, SUCCESS_REDIRECT, USER_AGENT, USERINFO_URL } from "@accounts-proxy/provider-antigravity/domain/constants.ts";
 import { toModelDescriptors } from "@accounts-proxy/provider-antigravity/domain/catalog.ts";
 import type { StreamEnvelope } from "@accounts-proxy/provider-antigravity/domain/generate.ts";
 import { prepareGeminiRequest } from "@accounts-proxy/provider-antigravity/domain/native-gemini.ts";
@@ -55,6 +55,7 @@ describe("AntigravityApiClient", () => {
     return { transport, logger, client: new AntigravityApiClient(transport, logger, "http://up", "http://userinfo") };
   };
   const callHeaders = { "content-type": "application/json", authorization: "Bearer at", "user-agent": USER_AGENT };
+  const modelListHeaders = { ...callHeaders, "user-agent": MODEL_LIST_USER_AGENT };
 
   test("UA law: every /v1internal call carries the captured user agent; bodies and urls per operation", async () => {
     const { client, transport } = make(() => json({ ok: 1 }));
@@ -68,7 +69,23 @@ describe("AntigravityApiClient", () => {
       ["POST", "http://up/v1internal:fetchAvailableModels", {}],
       ["POST", "http://up/v1internal:retrieveUserQuotaSummary", {}],
     ]);
-    for (const r of transport.requests) expect(r.headers).toEqual(callHeaders);
+    expect(transport.requests.map((r) => r.headers)).toEqual([callHeaders, callHeaders, modelListHeaders, callHeaders]);
+  });
+
+  test("model-list UA: fetchAvailableModels uses MODEL_LIST_USER_AGENT with body {}; other calls keep USER_AGENT", async () => {
+    const { client, transport } = make(() => json({ models: {} }));
+    await client.fetchAvailableModels(tokens);
+    await client.loadCodeAssist(tokens);
+    await client.onboardUser(tokens);
+    await client.retrieveUserQuotaSummary(tokens);
+    const req = transport.requests[0]!;
+    expect(req.method).toBe("POST");
+    expect(req.url).toBe("http://up/v1internal:fetchAvailableModels");
+    expect(req.headers["user-agent"]).toBe(MODEL_LIST_USER_AGENT);
+    expect(req.headers).toEqual(modelListHeaders);
+    expect(bodyText(req.body)).toBe("{}");
+    for (const other of transport.requests.slice(1)) expect(other.headers["user-agent"]).toBe(USER_AGENT);
+    expect(MODEL_LIST_USER_AGENT).toBe("antigravity/cli/1.6.3 (aidev_client; os_type=linux; arch=amd64; cl=1050865876; auth_method=consumer)");
   });
 
   test("unparsable or non-object success bodies become {}", async () => {
@@ -81,6 +98,7 @@ describe("AntigravityApiClient", () => {
   test("failures: 429 → quota with retry-after, others → upstream error", async () => {
     await expect(make(() => ({ status: 429, headers: { "retry-after": "7" }, body: "RESOURCE_EXHAUSTED" })).client.fetchAvailableModels(tokens)).rejects.toBeInstanceOf(QuotaExhaustedError);
     await expect(make(() => ({ status: 500, body: "boom" })).client.loadCodeAssist(tokens)).rejects.toBeInstanceOf(UpstreamError);
+    await expect(make(() => ({ status: 300, body: "redirect" })).client.fetchAvailableModels(tokens)).rejects.toBeInstanceOf(UpstreamError);
   });
 
   test("fetchUserInfo: userSettings email first, else Google userinfo with UA", async () => {
@@ -114,6 +132,30 @@ describe("AntigravityApiClient", () => {
     const controller = new AbortController();
     await drain(client.streamGenerate(params, tokens, controller.signal));
     expect(transport.requests[1]!.signal).toBe(controller.signal);
+  });
+
+  test("stream: a multi-byte UTF-8 character split across chunks decodes intact, no warnings", async () => {
+    const sse = 'data: {"response":{"candidates":[{"content":{"parts":[{"text":"é"}]}}]}}\n\n';
+    const bytes = new TextEncoder().encode(sse);
+    const split = bytes.indexOf(0xc3) + 1;
+    const { client, logger } = make(() => ({
+      status: 200,
+      headers: { "content-type": "text/event-stream" },
+      body: async function* () {
+        yield bytes.slice(0, split);
+        yield bytes.slice(split);
+      },
+    }));
+    const envelopes = await drain(client.streamGenerate(params, tokens, undefined));
+    expect(envelopes).toHaveLength(1);
+    expect(envelopes[0]!.response?.candidates?.[0]?.content?.parts?.[0]?.text).toBe("é");
+    expect(logger.lines).toEqual([]);
+  });
+
+  test("stream: clean [DONE] and empty data events yield nothing and log nothing", async () => {
+    const { client, logger } = make(() => ({ status: 200, headers: { "content-type": "text/event-stream" }, body: "data: [DONE]\n\ndata:\n\n" }));
+    expect(await drain(client.streamGenerate(params, tokens, undefined))).toEqual([]);
+    expect(logger.lines).toEqual([]);
   });
 
   test("stream: [DONE] and empty data skipped, malformed events dropped with a warning, non-response payload throws", async () => {
