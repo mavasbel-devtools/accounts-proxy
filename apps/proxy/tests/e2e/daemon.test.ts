@@ -125,7 +125,7 @@ describe("daemon: Google GenAI SDK → antigravity (near-native cell)", () => {
     expect(envelope.requestId).toMatch(/^agent\/[0-9a-f-]{36}\/\d+\/[0-9a-f-]{36}\/\d+$/);
     expect(typeof envelope.request["sessionId"]).toBe("string");
     expect(envelope.request["generationConfig"]).toEqual({ maxOutputTokens: 65536, thinkingConfig: { includeThoughts: true, thinkingBudget: 1000 } });
-    expect(lastUpstream("/v1internal:streamGenerateContent").headers["user-agent"]).toStartWith("antigravity/ide/");
+    expect(lastUpstream("/v1internal:streamGenerateContent").headers["user-agent"]).toStartWith("antigravity/hub/2.42.0");
   });
 
   test("generateContentStream yields each upstream response", async () => {

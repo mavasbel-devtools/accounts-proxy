@@ -1,0 +1,12 @@
+{
+  "schema": "recon-run/2",
+  "client": "antigravity",
+  "label": "Antigravity Hub",
+  "cell": "antigravity",
+  "version": "2.42.0",
+  "mode": "login",
+  "workflow": null,
+  "steps": [],
+  "startedAt": "2026-12-23-21-44-58",
+  "timedOut": false
+}

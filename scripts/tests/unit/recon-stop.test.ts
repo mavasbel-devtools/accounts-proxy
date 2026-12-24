@@ -74,6 +74,13 @@ describe("stopSandboxed", () => {
     expect(outcome.signals.at(-1)).toEqual({ target: "sandbox", signal: "SIGKILL" });
   });
 
+  test("the sandbox-exec adapter signals the spawned sandbox pid directly, never reading /proc", async () => {
+    const { control, running } = sandbox((pid, signal) => pid === 100 && signal === "SIGTERM", { 100: [200], 200: [300] } as never);
+    const outcome = await stopSandboxed(control, running, 1_000, 1_000, "sandbox-exec");
+    expect(control.sent).toEqual([[100, "SIGTERM"]]);
+    expect(outcome).toEqual({ signals: [{ target: "command", signal: "SIGTERM" }], graceful: true });
+  });
+
   test("with no command found the sandbox is stopped directly", async () => {
     const { control, running } = sandbox((pid) => pid === 100, { 100: [200] } as never);
     const outcome = await stopSandboxed(control, running, 1_000, 1_000);

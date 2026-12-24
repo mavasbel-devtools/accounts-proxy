@@ -71,10 +71,10 @@ you plan to use:
 API keys are always entered at a hidden prompt, never as a command argument or environment variable. `account list`,
 `account use` and `account remove` manage multiple accounts per provider; `relay-agy` accepts the same three commands
 and shares the `antigravity` Google account pool (one store), while `login relay-agy` has no client. The upstream
-model roster follows the active shared account and the upstream User-Agent gate: the proxy sends the measured agy
-CLI User-Agent on the model-list request only (all other calls keep the IDE User-Agent), so `antigravity` and
-`relay-agy` list the active account's full roster, and switching the active account changes both lists after
-`bun run proxy models --refresh`. The proxy never switches accounts by itself
+model roster follows the active shared account and the measured Antigravity 2.42.0 hub client shape: the proxy sends
+the hub User-Agent, the `x-aicode-account-track: consumer` header, the model-list body `{"project":"aicode-consumers"}`
+and gzip-compressed turn requests, so `antigravity` and `relay-agy` list the active account's full roster, and
+switching the active account changes both lists after `bun run proxy models --refresh`. The proxy never switches accounts by itself
 on a 429. The full per-provider upstream, route and media rules are in the
 [providers reference](docs/reference/2026-10-17-19-26-providers.md).
 

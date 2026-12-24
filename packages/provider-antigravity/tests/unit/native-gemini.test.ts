@@ -67,7 +67,8 @@ describe("foreignSchemaKeywords", () => {
       properties: { additionalProperties: { type: "string", minLength: 1 }, list: { type: "array", items: [{ type: "string", pattern: "a" }] } },
       required: ["a"],
     };
-    expect([...foreignSchemaKeywords(schema)].sort()).toEqual(["$schema", "minLength", "pattern"]);
+    expect([...foreignSchemaKeywords(schema)].sort()).toEqual(["$schema", "pattern"]);
+    expect([...foreignSchemaKeywords({ properties: null })]).toEqual([]);
     expect([...foreignSchemaKeywords({ properties: "odd" })]).toEqual([]);
     expect([...foreignSchemaKeywords("leaf")]).toEqual([]);
   });
@@ -190,6 +191,7 @@ describe("prepareGeminiRequest: generationConfig", () => {
       [{ thinkingConfig: 1 }, "thinkingConfig must be an object"],
       [{ thinkingConfig: { includeThoughts: "yes" } }, "includeThoughts must be a boolean"],
       [{ thinkingConfig: { thinkingBudget: 1.5 } }, "thinkingBudget must be an integer"],
+      [{ thinkingConfig: { includeThoughts: true, unsupportedKey: 1 } }, "generationConfig.thinkingConfig.unsupportedKey"],
     ] as const) {
       expect(() => prepareGeminiRequest({ ...hello, generationConfig: config }, GEMINI, strict)).toThrow(message);
     }
@@ -202,7 +204,38 @@ describe("prepareGeminiRequest: generationConfig", () => {
     expect(clamped.generationConfig["maxOutputTokens"]).toBe(65_536);
     expect(clamped.dropped).toEqual(["generationConfig.maxOutputTokens>65536"]);
     expect(prepareGeminiRequest(body, NO_LIMIT, strict).generationConfig).toEqual({ maxOutputTokens: 70_000 });
+    expect(prepareGeminiRequest(body, descriptor({ maxOutputTokens: 0 }), strict).generationConfig).toEqual({ maxOutputTokens: 70_000 });
+    const equal = prepareGeminiRequest({ ...hello, generationConfig: { maxOutputTokens: 65_536 } }, GEMINI, strict);
+    expect(equal.generationConfig["maxOutputTokens"]).toBe(65_536);
+    expect(equal.dropped).toEqual([]);
     expect(prepareGeminiRequest(hello, NO_LIMIT, strict).generationConfig).toEqual({});
+  });
+
+  test("SYNC-N2: a model whose catalog has no measured thinking fields gets no speculative thinkingConfig", () => {
+    const NEON_NO_THINKING = descriptor({ wireId: "gemini-4-neon-high", maxOutputTokens: 262_144, supportsThinking: false });
+    expect(prepareGeminiRequest(hello, NEON_NO_THINKING, strict).generationConfig).toEqual({ maxOutputTokens: 262_144 });
+  });
+
+  test("measured 2.42.0 thinkingLevel HIGH is carried when the catalog model has no thinkingBudget; other levels are unsupported", () => {
+    const NEON = descriptor({ wireId: "gemini-4-neon-high", maxOutputTokens: 262_144 });
+    const body = { ...hello, generationConfig: { thinkingConfig: { includeThoughts: true, thinkingLevel: "HIGH" } } };
+    expect(prepareGeminiRequest(body, NEON, strict).generationConfig).toEqual({
+      maxOutputTokens: 262_144,
+      thinkingConfig: { includeThoughts: true, thinkingLevel: "HIGH" },
+    });
+    expect(prepareGeminiRequest({ ...hello, generationConfig: { thinkingConfig: { thinkingLevel: "HIGH" } } }, NEON, strict).generationConfig).toEqual({
+      maxOutputTokens: 262_144,
+      thinkingConfig: { includeThoughts: true, thinkingLevel: "HIGH" },
+    });
+    expect(unsupported(() => prepareGeminiRequest({ ...hello, generationConfig: { thinkingConfig: { thinkingLevel: "LOW" } } }, NEON, strict))).toEqual([
+      "generationConfig.thinkingConfig.thinkingLevel",
+    ]);
+    expect(unsupported(() => prepareGeminiRequest({ ...hello, generationConfig: { thinkingConfig: { thinkingLevel: "HIGH" } } }, GEMINI, strict))).toEqual([
+      "generationConfig.thinkingConfig.thinkingLevel",
+    ]);
+    expect(() => prepareGeminiRequest({ ...hello, generationConfig: { thinkingConfig: { thinkingLevel: 1 } } }, NEON, strict)).toThrow(
+      "generationConfig.thinkingConfig.thinkingLevel must be a string",
+    );
   });
 
   test("thinkingBudget is catalog-exact: the same value passes, another is unsupported or replaced with lossy", () => {
@@ -252,14 +285,20 @@ describe("prepareGeminiRequest: systemInstruction", () => {
 describe("prepareGeminiRequest: tools and toolConfig", () => {
   const getTime = { name: "get_time", description: "time", parameters: { type: "object", properties: { timezone: { type: "string" } }, required: ["timezone"] } };
 
-  test("declarations are formatted as one tool per declaration (recon parity), types upper-cased (law 5), mode VALIDATED by default", () => {
+  test("declarations keep their input tool group (recon parity), types upper-cased (law 5), toolConfig omitted when absent", () => {
     const p = prepareGeminiRequest({ ...hello, tools: [{ functionDeclarations: [getTime] }, { functionDeclarations: [{ name: "noop" }] }, {}] }, GEMINI, strict);
     expect(p.tools).toEqual([
       { functionDeclarations: [{ name: "get_time", description: "time", parameters: { type: "OBJECT", properties: { timezone: { type: "STRING" } }, required: ["timezone"] } }] },
       { functionDeclarations: [{ name: "noop" }] },
     ]);
-    expect(p.toolConfig).toEqual({ functionCallingConfig: { mode: "VALIDATED" } });
+    expect(p.toolConfig).toBeUndefined();
     expect(prepareGeminiRequest({ ...hello, tools: [] }, GEMINI, strict).tools).toBeUndefined();
+    expect(prepareGeminiRequest({ ...hello, tools: [{ functionDeclarations: [] }] }, GEMINI, strict).tools).toBeUndefined();
+  });
+
+  test("one input group keeps its declarations together", () => {
+    const p = prepareGeminiRequest({ ...hello, tools: [{ functionDeclarations: [{ name: "a" }, { name: "b" }] }] }, GEMINI, strict);
+    expect(p.tools).toEqual([{ functionDeclarations: [{ name: "a" }, { name: "b" }] }]);
   });
 
   test("malformed tools are invalid", () => {
@@ -285,6 +324,12 @@ describe("prepareGeminiRequest: tools and toolConfig", () => {
     const schema = { type: "object", properties: { path: { type: "string" }, limit: { anyOf: [{ type: "integer", exclusiveMinimum: 0 }, { type: "null" }], default: null } }, required: ["path"], additionalProperties: false, $schema: "http://json-schema.org/draft-07/schema#" };
     const p = prepareGeminiRequest({ ...hello, tools: [{ functionDeclarations: [{ name: "read_file", description: "Read a text file.", parametersJsonSchema: schema }] }] }, GEMINI, strict);
     expect([p.tools, p.dropped]).toEqual([[{ functionDeclarations: [{ name: "read_file", description: "Read a text file.", parametersJsonSchema: schema }] }], []]);
+  });
+
+  test("measured 2.42 schema keywords travel unchanged", () => {
+    const parameters = { type: "object", properties: { name: { type: "string", minLength: 1 }, steps: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 12 }, n: { type: "integer", minimum: 1 } } };
+    const p = prepareGeminiRequest({ ...hello, tools: [{ functionDeclarations: [{ name: "f", parameters }] }] }, GEMINI, strict);
+    expect(p.tools).toEqual([{ functionDeclarations: [{ name: "f", parameters: { type: "OBJECT", properties: { name: { type: "STRING", minLength: 1 }, steps: { type: "ARRAY", items: { type: "STRING" }, minItems: 1, maxItems: 12 }, n: { type: "INTEGER", minimum: 1 } } } }] }]);
   });
 
   test("functionCallingConfig: AUTO and VALIDATED pass; other modes and allowedFunctionNames are unsupported (B1)", () => {
@@ -337,6 +382,32 @@ describe("prepareGeminiRequest: wire laws 6, 7, 8 and 12 (always applied, always
     expect(p.contents[1]!.parts).toEqual([{ text: "calling" }, call("signed", "a", { thoughtSignature: "S0" }), call("cached", "b", { thoughtSignature: "S-CACHED" })]);
     expect(p.contents[2]!.parts).toEqual([response("signed", "a"), response("cached", "b"), response(undefined, "e")]);
     expect(p.dropped).toEqual(["unsigned_function_call:lost", "unsigned_function_call:d"]);
+  });
+
+  test("law 6: a prototype-named id is not a cached signature; id-only and name-only unsigned calls drop their responses", () => {
+    const prototypeId = prepareGeminiRequest(
+      { contents: [user("q"), { role: "model", parts: [call("toString", "b")] }, { role: "model", parts: [response("toString", "b")] }] },
+      GEMINI,
+      { lossy: false, signatures: {} },
+    );
+    expect(prototypeId.dropped).toContain("unsigned_function_call:toString");
+    expect(prototypeId.contents.flatMap((c) => c.parts).some((part) => part["functionCall"] !== undefined || part["functionResponse"] !== undefined)).toBe(false);
+
+    const idOnly = prepareGeminiRequest(
+      { contents: [user("q"), { role: "model", parts: [call("lost", "c")] }, { role: "model", parts: [response("lost", "c")] }] },
+      GEMINI,
+      strict,
+    );
+    expect(idOnly.dropped).toContain("unsigned_function_call:lost");
+    expect(idOnly.contents.flatMap((c) => c.parts).some((part) => part["functionCall"] !== undefined || part["functionResponse"] !== undefined)).toBe(false);
+
+    const nameOnly = prepareGeminiRequest(
+      { contents: [user("q"), { role: "model", parts: [call(undefined, "d")] }, { role: "model", parts: [response(undefined, "d")] }] },
+      GEMINI,
+      strict,
+    );
+    expect(nameOnly.dropped).toContain("unsigned_function_call:d");
+    expect(nameOnly.contents.flatMap((c) => c.parts).some((part) => part["functionCall"] !== undefined || part["functionResponse"] !== undefined)).toBe(false);
   });
 
   test("law 6 applies only to Gemini models: an unsigned call to a Claude-backed model is kept", () => {
@@ -447,15 +518,28 @@ describe("innerRequest", () => {
   const snapshot: TrajectorySnapshot = {
     requestId: "agent/a/1/t/3",
     sessionId: "-9223372036854775808",
-    labels: { last_step_index: "2", model_enum: "M", trajectory_id: "t", used_claude: "false", used_claude_conservative: "false", used_non_gemini_model: "false" },
+    labels: {
+      cascade_id: "a",
+      last_step_index: "0",
+      model_enum: "M",
+      request_id: "t-0",
+      root_cascade_id: "a",
+      trajectory_id: "t",
+      trajectory_source: "CORTEX_TRAJECTORY_SOURCE_CASCADE_CLIENT",
+      used_claude: "false",
+      used_claude_conservative: "false",
+      used_non_gemini_model: "false",
+    },
   };
 
   test("captured key order; the int64 sessionId stays a decimal string", () => {
     const full = prepareGeminiRequest({ ...hello, systemInstruction: { parts: [{ text: "s" }] }, tools: [{ functionDeclarations: [{ name: "f" }] }] }, GEMINI, strict);
     const body = innerRequest(full, snapshot);
-    expect(Object.keys(body)).toEqual(["contents", "systemInstruction", "tools", "toolConfig", "labels", "generationConfig", "sessionId"]);
+    expect(Object.keys(body)).toEqual(["contents", "systemInstruction", "tools", "labels", "generationConfig", "sessionId"]);
     expect(JSON.stringify(body)).toContain('"sessionId":"-9223372036854775808"');
     expect(Object.keys(innerRequest(prepareGeminiRequest(hello, GEMINI, strict), snapshot))).toEqual(["contents", "labels", "generationConfig", "sessionId"]);
+    const withConfig = prepareGeminiRequest({ ...hello, tools: [{ functionDeclarations: [{ name: "f" }] }], toolConfig: { functionCallingConfig: { mode: "AUTO" } } }, GEMINI, strict);
+    expect(Object.keys(innerRequest(withConfig, snapshot))).toEqual(["contents", "tools", "toolConfig", "labels", "generationConfig", "sessionId"]);
   });
 });
 
@@ -520,5 +604,15 @@ describe("aggregateResponses (decision Q4)", () => {
       usageMetadata: { totalTokenCount: 9 },
     });
     expect(aggregateResponses([])).toEqual({ candidates: [{ content: { role: "model", parts: [] } }] });
+  });
+
+  test("a non-text part with only allowed keys breaks a text run; a non-array parts field is ignored", () => {
+    const merged = aggregateResponses([
+      { candidates: [{ content: { parts: [{ thoughtSignature: "only" }, { text: "hi" }] } }] },
+      { candidates: [{ content: { parts: 5 } }] },
+    ]);
+    expect(merged).toEqual({
+      candidates: [{ content: { role: "model", parts: [{ thoughtSignature: "only" }, { text: "hi" }] } }],
+    });
   });
 });

@@ -67,9 +67,13 @@ class CaptureRunner extends AntigravityRunnerPort {
       requestId: "agent/uuid-1/77/uuid-2/3",
       sessionId: "-42",
       labels: {
+        cascade_id: "uuid-cascade",
         last_step_index: "3",
         model_enum: "MODEL_PLACEHOLDER_M73",
+        request_id: "uuid-1-3",
+        root_cascade_id: "uuid-cascade",
         trajectory_id: "uuid-1",
+        trajectory_source: "CORTEX_TRAJECTORY_SOURCE_CASCADE_CLIENT",
         used_claude: "false",
         used_claude_conservative: "false",
         used_non_gemini_model: "false",

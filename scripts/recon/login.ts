@@ -103,6 +103,9 @@ export function sqliteHasActiveCredential(file: string, integration: string): bo
  * answer instead of by a file name we guessed.
  */
 export function loginSignalState(home: string, signal: LoginSignal): string | undefined {
+  if (signal.glob === undefined || signal.statePattern === undefined || signal.signedInState === undefined) {
+    return undefined;
+  }
   const pattern = new RegExp(signal.statePattern, "g");
   let state: string | undefined;
   let newest = -1;
@@ -161,7 +164,11 @@ export function readLog(file: string): string {
 
 /** True when every declared signal reports its signed-in state. */
 export function loginSignalsSignedIn(home: string, signals: readonly LoginSignal[]): boolean {
-  return signals.length > 0 && signals.every((signal) => loginSignalState(home, signal) === signal.signedInState);
+  return signals.length > 0 && signals.every((signal) =>
+    signal.marker !== undefined
+      ? existsSync(join(home, signal.marker))
+      : loginSignalState(home, signal) === signal.signedInState,
+  );
 }
 
 /**

@@ -84,6 +84,7 @@ export function ensureProfile(profile: Profile, clientDirs: readonly string[] = 
     join(profile.home, ".local", "state"),
     join(profile.home, ".cache"),
     join(profile.home, ".run"),
+    join(profile.home, "tmp"),
     ...clientDirs.map((dir) => join(profile.home, dir)),
   ];
   for (const dir of dirs) {
@@ -160,7 +161,7 @@ export function releaseProfileLock(file: string): void {
 }
 
 /** True when `pid` names a live process this user may signal. */
-function processAlive(pid: number): boolean {
+export function processAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;

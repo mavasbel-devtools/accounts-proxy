@@ -166,8 +166,7 @@ describe("mapping onto the upstream request", () => {
     expect(request["contents"]).toEqual([{ role: "user", parts: body.contents[0]!.parts }]);
     expect(request["systemInstruction"]).toEqual({ role: "user", parts: [{ text: "be brief" }] });
     expect(request["tools"]).toEqual([
-      { functionDeclarations: [{ name: "get_time", description: "time", parameters: { type: "OBJECT", properties: { tz: { type: "STRING" } } } }] },
-      { functionDeclarations: [{ name: "noop" }] },
+      { functionDeclarations: [{ name: "get_time", description: "time", parameters: { type: "OBJECT", properties: { tz: { type: "STRING" } } } }, { name: "noop" }] },
     ]);
     expect(request["toolConfig"]).toEqual({ functionCallingConfig: { mode: "AUTO" } });
     expect(request["generationConfig"]).toEqual({ maxOutputTokens: 64, thinkingConfig: { includeThoughts: false, thinkingBudget: 1000 }, temperature: 0, topP: 0.5, topK: 5, stopSequences: ["5"] });

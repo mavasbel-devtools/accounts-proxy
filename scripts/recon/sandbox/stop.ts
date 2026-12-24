@@ -11,6 +11,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import type { SandboxAdapter } from "@accounts-proxy/scripts/recon/sandbox/launch.ts";
 
 /** The process operations a stop needs; an abstraction so the order of signals can be tested without processes. */
 export abstract class ProcessControl {
@@ -70,6 +71,7 @@ export async function stopSandboxed(
   sandbox: RunningSandbox,
   graceMs: number,
   killMs: number,
+  adapter: SandboxAdapter = "bwrap",
 ): Promise<StopOutcome> {
   const signals: { target: "command" | "sandbox"; signal: NodeJS.Signals }[] = [];
   let exited = false;
@@ -78,7 +80,10 @@ export async function stopSandboxed(
   });
   const within = (ms: number): Promise<boolean> =>
     Promise.race([done.then(() => true), new Promise<boolean>((resolveWait) => setTimeout(() => resolveWait(exited), ms).unref())]);
-  const command = sandboxedCommand(control, sandbox.pid);
+  // With `sandbox-exec` the spawned process is the filter and the client runs below it in the same host process tree;
+  // `ProcProcessControl` is Linux-only, so a macOS stop signals the spawned sandbox pid and lets the client's own
+  // signal handler run through it.
+  const command = adapter === "sandbox-exec" ? sandbox.pid : sandboxedCommand(control, sandbox.pid);
   if (command !== undefined && control.signal(command, "SIGTERM")) {
     signals.push({ target: "command", signal: "SIGTERM" });
     if (await within(graceMs)) return { signals, graceful: true };

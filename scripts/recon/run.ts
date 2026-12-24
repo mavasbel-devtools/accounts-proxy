@@ -10,9 +10,12 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, X509Certificate } from "node:crypto";
 import {
   appendFileSync,
+  chmodSync,
   closeSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   openSync,
   readdirSync,
   renameSync,
@@ -20,6 +23,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { connect } from "node:net";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -37,7 +41,8 @@ import { attributeChanges } from "@accounts-proxy/scripts/recon/sandbox/live.ts"
 import { redactionManifestPath } from "@accounts-proxy/scripts/recon/shared/manifest.ts";
 import { writeTimeline } from "@accounts-proxy/scripts/recon/timeline.ts";
 import type { WorkflowStep } from "@accounts-proxy/scripts/recon/workflows/types.ts";
-import { buildBwrapArgv, isolatedEnv } from "@accounts-proxy/scripts/recon/sandbox/bwrap.ts";
+import { isolatedEnv } from "@accounts-proxy/scripts/recon/sandbox/bwrap.ts";
+import { adapterForPlatform, buildSandboxArgv, sandboxLaunchEnv, type SandboxAdapter } from "@accounts-proxy/scripts/recon/sandbox/launch.ts";
 import { startDisplay, stopDisplay, type PrivateDisplay } from "@accounts-proxy/scripts/recon/sandbox/display.ts";
 import { changedPaths, snapshotPaths } from "@accounts-proxy/scripts/recon/sandbox/guard.ts";
 import { probeIsolation } from "@accounts-proxy/scripts/recon/sandbox/probe.ts";
@@ -57,6 +62,7 @@ import {
 } from "@accounts-proxy/scripts/recon/sandbox/profiles.ts";
 import {
   CA_IN_SANDBOX,
+  HOME_IN_SANDBOX,
   OPEN_BIN_DIR_IN_SANDBOX,
   SESSION_BIN,
   WORK_IN_SANDBOX,
@@ -74,8 +80,12 @@ const SESSION_STUB = join(RECON_DIR, "sandbox", "bin", "session");
 const CLIENT_STOP_GRACE_MS = 30_000;
 
 /** System trees every sandbox needs, filtered to the ones that exist on this host. */
-function systemBinds(): string[] {
-  return ["/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", "/opt", "/sys"].filter((path) => existsSync(path));
+function systemBinds(platform: NodeJS.Platform = process.platform): string[] {
+  const candidates =
+    platform === "darwin"
+      ? ["/usr", "/bin", "/sbin", "/System", "/Library", "/private/etc", "/Applications"]
+      : ["/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", "/opt", "/sys"];
+  return candidates.filter((path) => existsSync(path));
 }
 
 /** Wait until something accepts connections on the port. */
@@ -190,6 +200,8 @@ function spawnAndWait(
   argv: readonly string[],
   timeoutMs: number,
   cwd: string,
+  env: Record<string, string>,
+  adapter: SandboxAdapter,
 ): Promise<{ code: number; timedOut: boolean; stop?: StopOutcome }> {
   return new Promise((resolveExit, rejectExit) => {
     let timedOut = false;
@@ -201,7 +213,7 @@ function spawnAndWait(
       // client that dumps core (Electron does) writes it into the run, never into whatever directory the operator
       // happened to run the recon CLI from.
       cwd,
-      env: { PATH: "/usr/local/bin:/usr/bin:/bin" },
+      env,
     });
     const exited = new Promise<void>((resolveExited) => proc.once("exit", () => resolveExited()));
     const timeout =
@@ -210,7 +222,7 @@ function spawnAndWait(
             timedOut = true;
             // The client inside the sandbox gets the signal, so it can save what it keeps (see `stopSandboxed`).
             if (proc.pid !== undefined) {
-              stopping = stopSandboxed(new ProcProcessControl(), { pid: proc.pid, exited }, CLIENT_STOP_GRACE_MS, 5_000);
+              stopping = stopSandboxed(new ProcProcessControl(), { pid: proc.pid, exited }, CLIENT_STOP_GRACE_MS, 5_000, adapter);
             }
           }, timeoutMs)
         : undefined;
@@ -352,7 +364,14 @@ async function driveGuiLoginSteps(
   buttonClicks: { ok: boolean; label: string; attempts: number }[],
 ): Promise<void> {
   const stopped = options.stopped ?? (() => false);
-  const window = await waitForWindow(options.display, options.windowName, 40_000);
+  const window = options.display === "" ? "" : await waitForWindow(options.display, options.windowName, 40_000);
+  if (options.signedIn()) {
+    await new Promise((r) => setTimeout(r, options.settleMs ?? 10_000));
+    if (!options.signedIn()) {
+      throw new Error("the client reported signed in, then lost the state before its credential was persisted");
+    }
+    return;
+  }
   if (options.buttons !== undefined && options.cdpPort !== undefined) {
     // Poll instead of sleeping through a fixed order: on a first launch the welcome view is painted tens of seconds
     // after the window exists, and a modal can appear after it. A label prefixed with "?" is optional; the last one is
@@ -380,6 +399,7 @@ async function driveGuiLoginSteps(
     }
   }
   for (const click of options.clicks ?? []) {
+    if (options.display === "") break;
     await clickWindow(options.display, window, click.x, click.y);
     await new Promise((r) => setTimeout(r, click.afterMs ?? 1_500));
   }
@@ -571,7 +591,10 @@ function sendExpression(): string {
   return `(() => {
     ${CDP_VISIBLE}
     const buttons = [...document.querySelectorAll('button, [role="button"]')].filter(visible);
-    const send = buttons.find((b) => /send|submit|run|ask/i.test((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '') + ' ' + (b.textContent || '')));
+    const labelOf = (b) => ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '')).trim();
+    const send = buttons.find((b) => /send message/i.test(labelOf(b)))
+      ?? buttons.find((b) => /^send$/i.test((b.textContent || '').trim()))
+      ?? buttons.find((b) => /\bsend\b/i.test(labelOf(b)));
     if (send) {
       send.click();
       return { ok: true, how: 'button', label: (send.getAttribute('aria-label') || send.getAttribute('title') || send.textContent || '').trim().slice(0, 60) };
@@ -879,10 +902,22 @@ export function mergeSystemCaBundle(hostBundle: string, runCa: string, target: s
  * profile's own identity (machine id, hostname, passwd, group) over the host's. Without the last four a client can read
  * the operator's account name and machine id even though its home is empty.
  */
-function isolationBinds(profile: Profile, caBundle: string, systemCa?: string): Bind[] {
+function isolationBinds(
+  profile: Profile,
+  caBundle: string,
+  systemCa?: string,
+  platform: NodeJS.Platform = process.platform,
+  openBinDir?: string,
+): Bind[] {
+  const mac = platform === "darwin";
+  const shared: Bind[] = [{ source: caBundle, target: CA_IN_SANDBOX }];
+  if (mac) {
+    if (openBinDir === undefined) throw new Error("macOS sandbox requires an opener stub directory");
+    return [...shared, { source: openBinDir, target: OPEN_BIN_DIR_IN_SANDBOX }];
+  }
   const identity = identityFiles(profile);
   return [
-    { source: caBundle, target: CA_IN_SANDBOX },
+    ...shared,
     ...(systemCa === undefined ? [] : [{ source: systemCa, target: SYSTEM_CA_BUNDLE }]),
     { source: OPEN_STUB, target: `${OPEN_BIN_DIR_IN_SANDBOX}/xdg-open` },
     { source: SESSION_STUB, target: SESSION_BIN },
@@ -901,12 +936,32 @@ export function buildSpec(
   proxyUrl: string,
   caBundle: string,
   command: readonly string[],
-  options: { readonly display?: string; readonly systemCa?: string; readonly cdpPort?: number },
+  options: {
+    readonly display?: string;
+    readonly systemCa?: string;
+    readonly cdpPort?: number;
+    readonly platform?: NodeJS.Platform;
+    readonly openBinDir?: string;
+    readonly hostTmp?: string;
+  },
 ): SandboxSpec {
+  const platform = options.platform ?? process.platform;
   const env: Record<string, string> = { ...isolatedEnv(proxyUrl), ...client.env };
+  // Foundation apps resolve NSHomeDirectory from CFFIXED_USER_HOME, not HOME; without it macOS Electron writes the
+  // host's Application Support and takes the singleton-lock path outside the profile.
+  if (platform === "darwin") env.CFFIXED_USER_HOME = HOME_IN_SANDBOX;
+  if (platform === "darwin" && options.hostTmp !== undefined) {
+    env.TMPDIR = options.hostTmp;
+    // Chromium on macOS reads MAC_CHROMIUM_TMPDIR before NSTemporaryDirectory; its process singleton creates a Unix
+    // socket there, so the path must stay under the 104-byte sockaddr_un limit (the repo profile path is longer).
+    env.MAC_CHROMIUM_TMPDIR = options.hostTmp;
+  }
   if (client.session === true) env.RECON_KEYRING_PASSPHRASE = keyringPassphrase(profile);
   if (options.display !== undefined) env.DISPLAY = options.display;
-  const readonlyBinds: Bind[] = [...client.readonlyBinds, ...isolationBinds(profile, caBundle, options.systemCa)];
+  const readonlyBinds: Bind[] = [
+    ...client.readonlyBinds,
+    ...isolationBinds(profile, caBundle, options.systemCa, platform, options.openBinDir),
+  ];
   // Only this run's own display socket is mounted; the operator's X0/X1 sockets stay invisible, and `-ac` keeps the
   // private server from demanding an xauth cookie the sandbox does not have.
   const writableBinds: Bind[] =
@@ -914,12 +969,12 @@ export function buildSpec(
       ? [{ source: `${X11_SOCKET_DIR}/X${options.display.slice(1)}`, target: `${X11_SOCKET_DIR}/X${options.display.slice(1)}` }]
       : [];
   // /tmp is emptied first; the X11 socket directory is mounted afterwards, so it survives into the sandbox.
-  const tmpfs = ["/tmp"];
+  const tmpfs = platform === "darwin" ? ["/tmp", "/private/tmp", "/var/tmp", "/private/var/tmp"] : ["/tmp"];
   return {
     profileHome: profile.home,
     hostname: hostnameOf(profile),
     workdir,
-    systemBinds: systemBinds(),
+    systemBinds: systemBinds(platform),
     readonlyBinds,
     writableBinds,
     tmpfs,
@@ -993,6 +1048,15 @@ export async function prepareClientState(client: ReconClient, profile: Profile, 
       "security.workspace.trust.enabled",
       false,
     );
+    // The language server prepends its profile bin dir to PATH and launches the sign-in browser with `open`; put the
+    // sandbox opener stub there so the URL is recorded instead of reaching the operator's browser.
+    const openerDir = join(profile.home, "Library", "Application Support", "Antigravity", "bin");
+    mkdirSync(openerDir, { recursive: true, mode: 0o700 });
+    for (const name of ["open", "xdg-open"]) {
+      const target = join(openerDir, name);
+      copyFileSync(OPEN_STUB, target);
+      chmodSync(target, 0o755);
+    }
   }
 }
 
@@ -1106,9 +1170,26 @@ export async function runClient(options: {
   const caBundle = join(runDir, "mitm", "mitmproxy-ca-cert.pem");
   const systemCa = mergeSystemCaBundle(SYSTEM_CA_BUNDLE, caBundle, join(runDir, "mitm", "system-ca.pem"));
 
+  const platform = process.platform;
+  const adapter = adapterForPlatform(platform);
+  const mac = adapter === "sandbox-exec";
   let display: PrivateDisplay | undefined;
-  if (client.gui) {
+  if (client.gui && !mac) {
     display = await startDisplay();
+  }
+  let openBinDir: string | undefined;
+  let hostTmp: string | undefined;
+  if (mac) {
+    openBinDir = join(runDir, "bin");
+    mkdirSync(openBinDir, { recursive: true, mode: 0o700 });
+    for (const name of ["xdg-open", "open"]) {
+      const target = join(openBinDir, name);
+      copyFileSync(OPEN_STUB, target);
+      chmodSync(target, 0o755);
+    }
+    // Chromium's singleton socket lives in a Unix socket path capped at 104 bytes; the profile's host path is longer.
+    hostTmp = mkdtempSync("/private/tmp/ap-recon-");
+    chmodSync(hostTmp, 0o700);
   }
   // A GUI client's chat input is driven through CDP. The port is per run, so two runs never share one and the port
   // never collides with anything the operator holds.
@@ -1126,8 +1207,13 @@ export async function runClient(options: {
     ...(display ? { display: display.name } : {}),
     ...(systemCa === undefined ? {} : { systemCa }),
     ...(cdpPort === undefined ? {} : { cdpPort }),
+    platform,
+    ...(openBinDir === undefined ? {} : { openBinDir }),
+    ...(hostTmp === undefined ? {} : { hostTmp }),
   });
-  const argv = buildBwrapArgv(spec);
+  const policy = { hostHome: homedir(), guarded, tempDirs: hostTmp === undefined ? [tmpdir()] : [hostTmp, tmpdir()] };
+  const argv = buildSandboxArgv(spec, policy, platform);
+  const launchEnv = sandboxLaunchEnv(spec, platform);
   // The operator's other displays must not be reachable from the sandbox; only this run's socket is mounted.
   const forbidden =
     display === undefined
@@ -1135,7 +1221,7 @@ export async function runClient(options: {
       : readdirSync(X11_SOCKET_DIR)
           .filter((name) => name !== `X${display.name.slice(1)}`)
           .map((name) => `FORBIDDEN:${X11_SOCKET_DIR}/${name}`);
-  const probe = probeIsolation(spec, guarded, machineIdOf(profile), forbidden);
+  const probe = probeIsolation(spec, guarded, machineIdOf(profile), forbidden, platform);
   if (!probe.ok) {
     if (display) await stopDisplay(display);
     await stopMitm(mitm);
@@ -1171,8 +1257,10 @@ export async function runClient(options: {
   const stopped = (): boolean => stoppedBySignal !== undefined;
   // A step's argv goes through the same resolution as the default command, so the proxy URL and CA pin placeholders
   // mean the same thing in a workflow.
-  const sandboxArgv = (args: readonly string[]): string[] =>
-    buildBwrapArgv({ ...spec, command: resolveCommand(client, args, proxyUrl, caBundle, cdpPort) });
+  const sandboxSpecFor = (args: readonly string[]): SandboxSpec => ({
+    ...spec,
+    command: resolveCommand(client, args, proxyUrl, caBundle, cdpPort),
+  });
   // A second run on the same profile is not isolation, it is corruption: the second process finds the first one's
   // single-instance state and exits at once (measured: a 5-minute run recorded nothing because an earlier run's IDE
   // was still up), and both would write one home. The lock turns that into an error instead of an empty capture.
@@ -1183,26 +1271,34 @@ export async function runClient(options: {
         marker(step.name, "start", { kind: action.kind });
         let detail: Record<string, unknown> = {};
         if (action.kind === "exec") {
-          const result = await spawnAndWait(sandboxArgv(action.argv), action.timeoutMs ?? timeoutMs, workdir);
+          const stepSpec = sandboxSpecFor(action.argv);
+          const result = await spawnAndWait(
+            buildSandboxArgv(stepSpec, policy, platform),
+            action.timeoutMs ?? timeoutMs,
+            workdir,
+            sandboxLaunchEnv(stepSpec, platform),
+            adapter,
+          );
           timedOut = timedOut || result.timedOut;
           exitCode = result.code;
           detail = { exitCode: result.code, timedOut: result.timedOut, ...(result.stop === undefined ? {} : { stop: result.stop }) };
         } else if (action.kind === "gui-launch") {
-          if (display === undefined) throw new Error("gui-launch needs a private display");
-          const guiArgv = sandboxArgv(action.argv);
+          if (display === undefined && !mac) throw new Error("gui-launch needs a private display");
+          const stepSpec = sandboxSpecFor(action.argv);
+          const guiArgv = buildSandboxArgv(stepSpec, policy, platform);
           gui = spawn(guiArgv[0]!, guiArgv.slice(1), {
             stdio: "inherit",
             cwd: workdir,
-            env: { PATH: "/usr/local/bin:/usr/bin:/bin" },
+            env: sandboxLaunchEnv(stepSpec, platform),
           });
           detail = { pid: gui.pid ?? null };
         } else if (action.kind === "gui-dismiss") {
           if (cdpPort === undefined) throw new Error("gui-dismiss needs a client with a debugging port");
           detail = await cdpDismiss(cdpPort);
         } else if (action.kind === "gui-prompt") {
-          if (display === undefined || gui === undefined) throw new Error("gui-prompt needs gui-launch first");
+          if ((display === undefined && !mac) || gui === undefined) throw new Error("gui-prompt needs gui-launch first");
           const model = cdpPort === undefined ? undefined : await cdpSelectModel(cdpPort);
-          const typed = await guiPrompt(display.name, action.prompt, action.waitMs ?? 20_000, cdpPort, client.windowName);
+          const typed = await guiPrompt(display?.name ?? "", action.prompt, action.waitMs ?? 20_000, cdpPort, client.windowName);
           exitCode = gui.exitCode ?? 0;
           detail = { ...typed, ...(model === undefined ? {} : { model }) };
         } else {
@@ -1220,15 +1316,15 @@ export async function runClient(options: {
         client.gui &&
         (client.loginClicks !== undefined || client.loginButtons !== undefined)
       ) {
-        if (display === undefined) throw new Error("a GUI login needs a private display");
+        if (display === undefined && !mac) throw new Error("a GUI login needs a private display");
         gui = spawn(argv[0]!, argv.slice(1), {
           stdio: "inherit",
           cwd: workdir,
-          env: { PATH: "/usr/local/bin:/usr/bin:/bin" },
+          env: launchEnv,
         });
         const login = await driveGuiLogin({
           stopped,
-          display: display.name,
+          display: display?.name ?? "",
           windowName: client.windowName ?? "Antigravity",
           ...(client.loginClicks === undefined ? {} : { clicks: client.loginClicks }),
           ...(client.loginButtons === undefined ? {} : { buttons: client.loginButtons }),
@@ -1251,13 +1347,13 @@ export async function runClient(options: {
             if (stopped()) break;
             const name = `signed-in-prompt-${index + 1}`;
             marker(name, "start", { prompt });
-            const turn = await guiTurn(display.name, cdpPort, prompt, 45_000, client.windowName);
+            const turn = await guiTurn(display?.name ?? "", cdpPort, prompt, 45_000, client.windowName);
             marker(name, "end", turn);
           }
         }
         exitCode = loginError !== undefined ? 1 : (gui.exitCode ?? 0);
       } else {
-        const result = await spawnAndWait(argv, timeoutMs, workdir);
+        const result = await spawnAndWait(argv, timeoutMs, workdir, launchEnv, adapter);
         timedOut = result.timedOut;
         exitCode = result.code;
         if (result.stop !== undefined) marker("client-stop", "point", { signals: result.stop.signals, graceful: result.stop.graceful });
@@ -1269,7 +1365,7 @@ export async function runClient(options: {
       // writes its state-sync topics (the sign-in among them). A signal to the sandbox kills it without that.
       const child = gui;
       const exited = new Promise<void>((resolveExit) => child.once("exit", () => resolveExit()));
-      const stop = await stopSandboxed(new ProcProcessControl(), { pid: gui.pid, exited }, CLIENT_STOP_GRACE_MS, 5_000);
+      const stop = await stopSandboxed(new ProcProcessControl(), { pid: gui.pid, exited }, CLIENT_STOP_GRACE_MS, 5_000, adapter);
       marker("client-stop", "point", { signals: stop.signals, graceful: stop.graceful });
     }
     if (display) await stopDisplay(display);

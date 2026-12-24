@@ -6,9 +6,9 @@
  * check; a change of content always moves the mtime or size of the file that changed.
  */
 
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 /** Fingerprint of one guarded path. */
 export interface PathFingerprint {
@@ -30,20 +30,18 @@ export function fingerprintPath(path: string): PathFingerprint {
     const hash = createHash("sha256").update(`${stat.size}:${stat.mtimeMs}:${digest.digest("hex")}`).digest("hex");
     return { path, exists: true, hash, entries: 1 };
   }
-  const result = spawnSync("find", [path, "-xdev", "-printf", "%P\\0%s\\0%T@\\0"], {
-    encoding: "buffer",
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  if (result.status !== 0) {
-    throw new Error(`find failed for ${path}: ${result.stderr.toString("utf8").trim()}`);
-  }
-  const manifest = result.stdout;
-  // Directory traversal order is not stable across calls; sort the (path, size, mtime) records before hashing.
-  const fields = manifest.length === 0 ? [] : manifest.toString("latin1").split("\0");
+  const rootDevice = stat.dev;
   const records: string[] = [];
-  for (let index = 0; index + 2 < fields.length; index += 3) {
-    records.push(`${fields[index]}\0${fields[index + 1]}\0${fields[index + 2]}`);
-  }
+  const walk = (current: string, relative: string): void => {
+    const stat = lstatSync(current);
+    records.push(`${relative}\0${stat.size}\0${stat.mtimeMs}`);
+    if (!stat.isDirectory() || stat.dev !== rootDevice) return;
+    for (const name of readdirSync(current).sort()) {
+      walk(join(current, name), relative === "" ? name : `${relative}/${name}`);
+    }
+  };
+  walk(path, "");
+  // Directory traversal order is not stable across calls; sort the (path, size, mtime) records before hashing.
   records.sort();
   return {
     path,

@@ -11,7 +11,7 @@
 // Every request is recorded so tests can assert what the daemon really sent.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { zstdDecompressSync } from "node:zlib";
+import { gunzipSync, zstdDecompressSync } from "node:zlib";
 import { jwks } from "@accounts-proxy/test-support/e2e/openai-signing.ts";
 
 export type Recorded = { readonly method: string; readonly path: string; readonly search: string; readonly headers: Record<string, string>; readonly body: string };
@@ -170,9 +170,11 @@ export class ReplayUpstreams {
     const url = new URL(req.url);
     const headers: Record<string, string> = {};
     req.headers.forEach((value, name) => (headers[name] = value));
-    // A request body arrives as the proxy encoded it (OpenAI plan usage: zstd, rule P1); it is recorded decoded.
+    // A request body arrives as the proxy encoded it (OpenAI plan usage: zstd, rule P1; Antigravity 2.42: gzip); it is recorded decoded.
     const raw = Buffer.from(await req.arrayBuffer());
-    const body = (req.headers.get("content-encoding") === "zstd" ? zstdDecompressSync(raw) : raw).toString("utf8");
+    const encoding = req.headers.get("content-encoding");
+    const decodedRaw = encoding === "zstd" ? zstdDecompressSync(raw) : encoding === "gzip" ? gunzipSync(raw) : raw;
+    const body = decodedRaw.toString("utf8");
     this.requests.push({ method: req.method, path: url.pathname, search: url.search, headers, body });
     const json = (value: unknown, status = 200, extra: Record<string, string> = {}) => new Response(typeof value === "string" ? value : JSON.stringify(value), { status, headers: { "content-type": "application/json", ...extra } });
     const sse = (text: string, status = 200) => new Response(text, { status, headers: { "content-type": "text/event-stream; charset=utf-8" } });

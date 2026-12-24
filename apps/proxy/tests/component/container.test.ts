@@ -12,7 +12,7 @@ import { ScriptedTransport, type ScriptedResponse } from "@accounts-proxy/test-s
 import { makeTemporary, removeTemporary } from "@accounts-proxy/test-support/temporary.ts";
 import { ShutdownSignal } from "@accounts-proxy/proxy/adapters/inbound/server.ts";
 import { FetchTransport, type FetchFunction } from "@accounts-proxy/proxy/adapters/outbound/fetch-transport.ts";
-import { AccountsFileVariableError, accountsFileOf, buildCli, defaultHome, hooksFrom, PRODUCTION_LOCK, runCli, seamsFrom, TestHookError, tokenEntry, type ContainerOptions } from "@accounts-proxy/proxy/composition/container.ts";
+import { AccountsFileVariableError, accountsFileOf, accountsFileSystem, buildCli, defaultHome, hooksFrom, PRODUCTION_LOCK, runCli, seamsFrom, TestHookError, tokenEntry, type ContainerOptions } from "@accounts-proxy/proxy/composition/container.ts";
 import * as nodeFs from "node:fs/promises";
 
 let home: string | undefined;
@@ -481,4 +481,12 @@ describe("hermetic test hooks", () => {
       else process.env[k] = v;
     }
   });
+});
+
+test("accountsFileSystem wraps the filesystem only when the edited-count hook is set", () => {
+  const path = "/tmp/accounts.json";
+  expect(accountsFileSystem(path, undefined)).toBe(nodeFs);
+  const wrapped = accountsFileSystem(path, 1);
+  expect(wrapped).not.toBe(nodeFs);
+  expect(typeof wrapped.writeFile).toBe("function");
 });

@@ -22,6 +22,7 @@ import { AnthropicCodec } from "@accounts-proxy/dialect-anthropic/adapters/inbou
 import { GeminiCodec } from "@accounts-proxy/dialect-gemini/adapters/inbound/gemini-codec.ts";
 import { OpenAiCodec } from "@accounts-proxy/dialect-openai/adapters/inbound/openai-codec.ts";
 import { AntigravityApiClient } from "@accounts-proxy/provider-antigravity/adapters/outbound/antigravity-api-client.ts";
+import { GzipContentEncoder } from "@accounts-proxy/provider-antigravity/adapters/outbound/gzip-content-encoder.ts";
 import { AntigravityCatalog, AntigravityModelList } from "@accounts-proxy/provider-antigravity/adapters/outbound/antigravity-catalog.ts";
 import { AntigravityNative } from "@accounts-proxy/provider-antigravity/adapters/outbound/antigravity-native.ts";
 import { AntigravityProvider } from "@accounts-proxy/provider-antigravity/adapters/outbound/antigravity-provider.ts";
@@ -483,7 +484,7 @@ export async function buildGraph(options: GraphOptions): Promise<ProviderGraph> 
   }
   let antigravity: AntigravityGraph | undefined;
   if (enabled.includes("antigravity")) {
-    const api = new AntigravityApiClient(transport, logger, onOrigin(DAILY_HOST, seams.antigravityApi), onOrigin(USERINFO_URL, seams.googleOAuth));
+    const api = new AntigravityApiClient(transport, logger, onOrigin(DAILY_HOST, seams.antigravityApi), onOrigin(USERINFO_URL, seams.googleOAuth), new GzipContentEncoder());
     const oauth = new GoogleOAuthClient(transport, api, clock, random, logger, {
       authorizeUrl: onOrigin(GOOGLE_ENDPOINTS.authorizeUrl, seams.googleOAuth),
       tokenUrl: onOrigin(GOOGLE_ENDPOINTS.tokenUrl, seams.googleOAuth),
@@ -582,7 +583,7 @@ type RelayAgyDeps = {
  */
 function wireRelayAgy(deps: RelayAgyDeps): RelayAgyGraph {
   const { antigravity, seams, transport, store, state, clock, timer, random, lock, logger, maxAgeMs, modelLists } = deps;
-  const api = antigravity?.api ?? new AntigravityApiClient(transport, logger, onOrigin(DAILY_HOST, seams.antigravityApi), onOrigin(USERINFO_URL, seams.googleOAuth));
+  const api = antigravity?.api ?? new AntigravityApiClient(transport, logger, onOrigin(DAILY_HOST, seams.antigravityApi), onOrigin(USERINFO_URL, seams.googleOAuth), new GzipContentEncoder());
   const session =
     antigravity?.session ??
     new AntigravitySession(
@@ -808,6 +809,11 @@ export function proxyCommands(ports: CliPorts, daemon: CliDaemon): CliCommand {
   ]);
 }
 
+/** The accounts file store's filesystem: the hand-edit test wrapper only when the hermetic hook set a count. */
+export function accountsFileSystem(accountsFile: string, accountsEdited: number | undefined): AccountsFileFs {
+  return accountsEdited !== undefined ? editedAccountsFs(nodeFs, accountsFile, accountsEdited) : nodeFs;
+}
+
 /** Builds and runs the CLI; configuration and store errors are reported, never thrown. */
 export async function runCli(argv: readonly string[], options: ContainerOptions): Promise<number> {
   let cli: Awaited<ReturnType<typeof buildCli>>;
@@ -841,7 +847,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
   return runCli(argv, {
     home,
-    accounts: { path: accountsFile, fs: hooks.accountsEdited !== undefined ? editedAccountsFs(nodeFs, accountsFile, hooks.accountsEdited) : nodeFs },
+    accounts: { path: accountsFile, fs: accountsFileSystem(accountsFile, hooks.accountsEdited) },
     entry: tokenEntry(process.env, home, process.execPath, process.argv.slice(1, 2)),
     out: (text) => process.stdout.write(text),
     err,

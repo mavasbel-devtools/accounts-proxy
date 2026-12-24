@@ -8,7 +8,7 @@ import { orderedHeaders, readAll } from "@accounts-proxy/core/domain/wire.ts";
 import { UpstreamError } from "@accounts-proxy/core/domain/errors.ts";
 import { SseCodec } from "@accounts-proxy/core/domain/services/event-stream.ts";
 import type { LoggerPort } from "@accounts-proxy/core/ports/outbound/system.ts";
-import type { HttpTransportPort } from "@accounts-proxy/core/ports/outbound/transport.ts";
+import type { HttpTransportPort, ContentEncoderPort } from "@accounts-proxy/core/ports/outbound/transport.ts";
 import type { AuthTokens } from "@accounts-proxy/provider-antigravity/domain/account.ts";
 import { IDE_METADATA, MODEL_LIST_USER_AGENT, USER_AGENT } from "@accounts-proxy/provider-antigravity/domain/constants.ts";
 import type { StreamEnvelope } from "@accounts-proxy/provider-antigravity/domain/generate.ts";
@@ -23,6 +23,7 @@ export class AntigravityApiClient extends AntigravityApiPort {
     private readonly logger: LoggerPort,
     private readonly host: string,
     private readonly userinfoUrl: string,
+    private readonly encoder: ContentEncoderPort,
   ) {
     super();
   }
@@ -50,8 +51,22 @@ export class AntigravityApiClient extends AntigravityApiPort {
     return typeof json["email"] === "string" ? { email: json["email"] } : {};
   }
 
-  fetchAvailableModels(tokens: AuthTokens): Promise<Record<string, unknown>> {
-    return this.call("fetchAvailableModels", tokens, {}, MODEL_LIST_USER_AGENT);
+  async fetchAvailableModels(tokens: AuthTokens): Promise<Record<string, unknown>> {
+    const res = await this.transport.send({
+      method: "POST",
+      url: `${this.host}/v1internal:fetchAvailableModels`,
+      headers: orderedHeaders([
+        ["user-agent", MODEL_LIST_USER_AGENT],
+        ["content-type", "application/json"],
+        ["Accept-Encoding", "gzip"],
+        ["X-Aicode-Account-Track", "consumer"],
+        ["authorization", bearer(tokens)],
+      ]),
+      body: JSON.stringify({ project: "aicode-consumers" }),
+    });
+    const text = await readAll(res.body);
+    if (!ok(res)) throw upstreamFailure(res.status, text, res.headers["retry-after"]);
+    return parseObject(text);
   }
 
   retrieveUserQuotaSummary(tokens: AuthTokens): Promise<Record<string, unknown>> {
@@ -62,14 +77,16 @@ export class AntigravityApiClient extends AntigravityApiPort {
     const res = await this.transport.send({
       method: "POST",
       url: `${this.host}/v1internal:streamGenerateContent?alt=sse`,
-      // Header allowlist captured from the IDE's stream call (source G16).
+      // Header allowlist in the measured 2.42.0 turn order.
       headers: orderedHeaders([
         ["user-agent", USER_AGENT],
-        ["authorization", bearer(tokens)],
         ["content-type", "application/json"],
-        ["accept-encoding", "gzip"],
+        ["Content-Encoding", this.encoder.encoding],
+        ["Accept-Encoding", "gzip"],
+        ["X-Aicode-Account-Track", "consumer"],
+        ["authorization", bearer(tokens)],
       ]),
-      body: JSON.stringify(outerEnvelope(params)),
+      body: this.encoder.encode(JSON.stringify(outerEnvelope(params))),
       signal,
     });
     if (!ok(res)) throw upstreamFailure(res.status, await readAll(res.body), res.headers["retry-after"]);

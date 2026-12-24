@@ -93,7 +93,9 @@ const rosterForToken: Responder = requireModelListAgent((_body, request) => {
 function expectModelListCalls(calls: readonly Recorded[]): void {
   expect(calls.length).toBeGreaterThan(0);
   expect(calls.map((r) => r.headers["user-agent"])).toEqual(calls.map(() => MODEL_LIST_USER_AGENT));
-  expect(calls.map((r) => r.body)).toEqual(calls.map(() => "{}"));
+  expect(calls.map((r) => r.body)).toEqual(calls.map(() => '{"project":"aicode-consumers"}'));
+  expect(calls.map((r) => r.headers["x-aicode-account-track"])).toEqual(calls.map(() => "consumer"));
+  expect(calls.map((r) => r.headers["accept-encoding"])).toEqual(calls.map(() => "gzip"));
 }
 
 const queueRosters = (count: number) => upstreams.script(FETCH_PATH, ...Array.from({ length: count }, () => rosterForToken));
@@ -324,11 +326,12 @@ describe("active-account roster refresh through the daemon", () => {
     const generateCalls = upstreams.find(GENERATE_PATH).slice(generateStart);
     expect(generateCalls).toHaveLength(1);
     expect(generateCalls[0]!.headers["user-agent"]).toBe(USER_AGENT);
-    expect(generateCalls[0]!.headers["user-agent"]).not.toBe(MODEL_LIST_USER_AGENT);
+    expect(generateCalls[0]!.headers["content-encoding"]).toBe("gzip");
+    expect(generateCalls[0]!.headers["x-aicode-account-track"]).toBe("consumer");
     expect(generateCalls[0]!.headers["authorization"]).toBe("Bearer token-a");
   });
 
-  test("replay model-list responder serves the expanded roster only for the exact measured CLI User-Agent", async () => {
+  test("replay model-list responder serves the expanded roster only for the exact measured 2.42.0 User-Agent", async () => {
     upstreams.script(FETCH_PATH, rosterForToken, rosterForToken);
     const call = (userAgent: string) =>
       fetch(`${upstreams.origin}${FETCH_PATH}`, {
@@ -336,7 +339,7 @@ describe("active-account roster refresh through the daemon", () => {
         headers: { "content-type": "application/json", authorization: "Bearer token-a", "user-agent": userAgent },
         body: "{}",
       });
-    const wrong = await call(USER_AGENT);
+    const wrong = await call("antigravity/cli/1.6.3 (aidev_client; os_type=linux; arch=amd64; cl=1050865876; auth_method=consumer)");
     expect(wrong.status).toBe(400);
     expect(await wrong.json()).toEqual(MODEL_LIST_REFUSAL);
     const exact = await call(MODEL_LIST_USER_AGENT);

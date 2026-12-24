@@ -56,7 +56,7 @@ const TOP_LEVEL = new Set(["contents", "systemInstruction", "tools", "toolConfig
 const GENERATION = new Set(["maxOutputTokens", "thinkingConfig", "temperature", "topP", "topK", "stopSequences", "responseModalities", "mediaResolution"]);
 const MODALITIES = new Set(["TEXT", "IMAGE"]);
 const MEDIA_RESOLUTIONS = new Set(["MEDIA_RESOLUTION_LOW", "MEDIA_RESOLUTION_MEDIUM", "MEDIA_RESOLUTION_HIGH"]);
-const THINKING = new Set(["includeThoughts", "thinkingBudget"]);
+const THINKING = new Set(["includeThoughts", "thinkingBudget", "thinkingLevel"]);
 const PART = new Set(["text", "thought", "thoughtSignature", "inlineData", "fileData", "functionCall", "functionResponse"]);
 const FILE_DATA = new Set(["fileUri", "mimeType"]);
 const DECLARATION = new Set(["name", "description", "parameters", "parametersJsonSchema"]);
@@ -247,13 +247,14 @@ function checkSystem(raw: unknown, findings: Findings): PreparedGemini["systemIn
 function checkTools(raw: unknown, findings: Findings): PreparedGemini["tools"] {
   if (raw === undefined) return undefined;
   if (!Array.isArray(raw)) throw new InvalidRequestError("tools must be an array");
-  const declarations: Record<string, unknown>[] = [];
+  const groups: { functionDeclarations: Record<string, unknown>[] }[] = [];
   raw.forEach((tool, i) => {
     if (!isObject(tool)) throw new InvalidRequestError(`tools[${i}] must be an object`);
     for (const key of unknownKeys(tool, new Set(["functionDeclarations"]))) findings.refuse(`tools.${key}`);
     const list = tool["functionDeclarations"];
     if (list === undefined) return;
     if (!Array.isArray(list)) throw new InvalidRequestError(`tools[${i}].functionDeclarations must be an array`);
+    const declarations: Record<string, unknown>[] = [];
     list.forEach((declaration, j) => {
       if (!isObject(declaration) || typeof declaration["name"] !== "string") throw new InvalidRequestError(`tools[${i}].functionDeclarations[${j}] needs a string name`);
       const out: Record<string, unknown> = { name: declaration["name"] };
@@ -267,11 +268,12 @@ function checkTools(raw: unknown, findings: Findings): PreparedGemini["tools"] {
       if (declaration["parametersJsonSchema"] !== undefined) out["parametersJsonSchema"] = declaration["parametersJsonSchema"];
       declarations.push(out);
     });
+    if (declarations.length > 0) groups.push({ functionDeclarations: declarations });
   });
-  return declarations.length > 0 ? declarations.map((d) => ({ functionDeclarations: [d] })) : undefined;
+  return groups.length > 0 ? groups : undefined;
 }
 
-function checkToolConfig(raw: unknown, hasTools: boolean, findings: Findings): PreparedGemini["toolConfig"] {
+function checkToolConfig(raw: unknown, findings: Findings): PreparedGemini["toolConfig"] {
   if (raw !== undefined && !isObject(raw)) throw new InvalidRequestError("toolConfig must be an object");
   for (const key of raw === undefined ? [] : unknownKeys(raw, new Set(["functionCallingConfig"]))) findings.refuse(`toolConfig.${key}`);
   const calling = raw?.["functionCallingConfig"];
@@ -282,7 +284,7 @@ function checkToolConfig(raw: unknown, hasTools: boolean, findings: Findings): P
     if (key === "mode" && typeof value === "string" && MODES.has(value)) mode = value;
     else findings.refuse(key === "mode" ? `toolConfig.functionCallingConfig.mode:${String(value)}` : `toolConfig.functionCallingConfig.${key}`);
   }
-  if (!hasTools && raw === undefined) return undefined;
+  if (raw === undefined) return undefined;
   return { functionCallingConfig: { mode: mode ?? "VALIDATED" } };
 }
 
@@ -330,9 +332,18 @@ function checkGeneration(raw: unknown, model: ModelDescriptor, findings: Finding
   const budget = thinking?.["thinkingBudget"];
   if (budget !== undefined && (typeof budget !== "number" || !Number.isInteger(budget))) throw new InvalidRequestError("generationConfig.thinkingConfig.thinkingBudget must be an integer");
   if (budget !== undefined && budget !== catalogBudget) findings.refuse(`generationConfig.thinkingConfig.thinkingBudget:${budget}`);
-  if (catalogBudget !== undefined || include !== undefined) {
+  const levelRaw = thinking?.["thinkingLevel"];
+  if (levelRaw !== undefined && typeof levelRaw !== "string") throw new InvalidRequestError("generationConfig.thinkingConfig.thinkingLevel must be a string");
+  // Measured 2.42.0 turn: thinkingLevel "HIGH" replaces thinkingBudget when the catalog model carries no budget.
+  let level: string | undefined;
+  if (levelRaw !== undefined) {
+    if (levelRaw === "HIGH" && catalogBudget === undefined) level = levelRaw;
+    else findings.refuse("generationConfig.thinkingConfig.thinkingLevel");
+  }
+  if (catalogBudget !== undefined || include !== undefined || level !== undefined) {
     config["includeThoughts"] = include ?? true;
     if (catalogBudget !== undefined) config["thinkingBudget"] = catalogBudget;
+    if (level !== undefined) config["thinkingLevel"] = level;
     out["thinkingConfig"] = config;
   }
   for (const key of ["temperature", "topP", "topK", "stopSequences", "responseModalities", "mediaResolution"]) if (given[key] !== undefined) out[key] = given[key];
@@ -361,7 +372,7 @@ export function prepareGeminiRequest(body: unknown, model: ModelDescriptor, opti
   let contents = checkContents(body["contents"], findings);
   const systemInstruction = checkSystem(body["systemInstruction"], findings);
   const tools = checkTools(body["tools"], findings);
-  const toolConfig = checkToolConfig(body["toolConfig"], tools !== undefined, findings);
+  const toolConfig = checkToolConfig(body["toolConfig"], findings);
   const generationConfig = checkGeneration(body["generationConfig"], model, findings);
   if (findings.unsupported.length > 0) throw new UnsupportedFeatureError([...new Set(findings.unsupported)], TARGET);
 

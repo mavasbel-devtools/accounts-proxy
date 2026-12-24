@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { activeAccount, EMPTY_POOL, upsertAccount, TOKEN_ENDPOINT_TIMEOUT_MS } from "@accounts-proxy/core/domain/accounts.ts";
 import { InvalidRequestError, ProviderAuthRequiredError, QuotaExhaustedError, UnknownModelError, UnsupportedFeatureError, UpstreamError, UpstreamUnreachableError } from "@accounts-proxy/core/domain/errors.ts";
 import type { JsonValue } from "@accounts-proxy/core/domain/json.ts";
@@ -17,6 +18,7 @@ import {
   type ScriptedResponse,
 } from "@accounts-proxy/test-support/fakes.ts";
 import { AntigravityApiClient } from "@accounts-proxy/provider-antigravity/adapters/outbound/antigravity-api-client.ts";
+import { GzipContentEncoder } from "@accounts-proxy/provider-antigravity/adapters/outbound/gzip-content-encoder.ts";
 import { ANTIGRAVITY_CATALOG_KEY, AntigravityCatalog, AntigravityModelList } from "@accounts-proxy/provider-antigravity/adapters/outbound/antigravity-catalog.ts";
 import { AntigravityNative, unwrapEnvelope } from "@accounts-proxy/provider-antigravity/adapters/outbound/antigravity-native.ts";
 import { AntigravityRunner } from "@accounts-proxy/provider-antigravity/adapters/outbound/antigravity-runner.ts";
@@ -52,10 +54,16 @@ describe("AntigravityApiClient", () => {
   const make = (handler: ConstructorParameters<typeof ScriptedTransport>[0]) => {
     const transport = new ScriptedTransport(handler);
     const logger = new MemoryLogger();
-    return { transport, logger, client: new AntigravityApiClient(transport, logger, "http://up", "http://userinfo") };
+    return { transport, logger, client: new AntigravityApiClient(transport, logger, "http://up", "http://userinfo", new GzipContentEncoder()) };
   };
   const callHeaders = { "content-type": "application/json", authorization: "Bearer at", "user-agent": USER_AGENT };
-  const modelListHeaders = { ...callHeaders, "user-agent": MODEL_LIST_USER_AGENT };
+  const modelListHeaders = orderedHeaders([
+    ["user-agent", MODEL_LIST_USER_AGENT],
+    ["content-type", "application/json"],
+    ["Accept-Encoding", "gzip"],
+    ["X-Aicode-Account-Track", "consumer"],
+    ["authorization", "Bearer at"],
+  ]);
 
   test("UA law: every /v1internal call carries the captured user agent; bodies and urls per operation", async () => {
     const { client, transport } = make(() => json({ ok: 1 }));
@@ -65,14 +73,14 @@ describe("AntigravityApiClient", () => {
     await client.retrieveUserQuotaSummary(tokens);
     expect(transport.requests.map((r) => [r.method, r.url, JSON.parse(bodyText(r.body))])).toEqual([
       ["POST", "http://up/v1internal:loadCodeAssist", { metadata: { ideType: "ANTIGRAVITY" } }],
-      ["POST", "http://up/v1internal:onboardUser", { tier_id: "free-tier", metadata: { ide_type: "ANTIGRAVITY", ide_version: "2.5.5", ide_name: "antigravity" } }],
-      ["POST", "http://up/v1internal:fetchAvailableModels", {}],
+      ["POST", "http://up/v1internal:onboardUser", { tier_id: "free-tier", metadata: { ide_type: "ANTIGRAVITY", ide_version: "2.42.0", ide_name: "antigravity" } }],
+      ["POST", "http://up/v1internal:fetchAvailableModels", { project: "aicode-consumers" }],
       ["POST", "http://up/v1internal:retrieveUserQuotaSummary", {}],
     ]);
     expect(transport.requests.map((r) => r.headers)).toEqual([callHeaders, callHeaders, modelListHeaders, callHeaders]);
   });
 
-  test("model-list UA: fetchAvailableModels uses MODEL_LIST_USER_AGENT with body {}; other calls keep USER_AGENT", async () => {
+  test("model-list measured 2.42 request: UA, body project, accept-encoding and account-track headers; other calls keep their shape", async () => {
     const { client, transport } = make(() => json({ models: {} }));
     await client.fetchAvailableModels(tokens);
     await client.loadCodeAssist(tokens);
@@ -83,9 +91,13 @@ describe("AntigravityApiClient", () => {
     expect(req.url).toBe("http://up/v1internal:fetchAvailableModels");
     expect(req.headers["user-agent"]).toBe(MODEL_LIST_USER_AGENT);
     expect(req.headers).toEqual(modelListHeaders);
-    expect(bodyText(req.body)).toBe("{}");
-    for (const other of transport.requests.slice(1)) expect(other.headers["user-agent"]).toBe(USER_AGENT);
-    expect(MODEL_LIST_USER_AGENT).toBe("antigravity/cli/1.6.3 (aidev_client; os_type=linux; arch=amd64; cl=1050865876; auth_method=consumer)");
+    expect(bodyText(req.body)).toBe('{"project":"aicode-consumers"}');
+    for (const other of transport.requests.slice(1)) {
+      expect(other.headers["user-agent"]).toBe(USER_AGENT);
+      expect(other.headers["X-Aicode-Account-Track"]).toBeUndefined();
+    }
+    expect(MODEL_LIST_USER_AGENT).toBe("antigravity/hub/2.42.0 (aidev_client; os_type=darwin; arch=arm64; cl=1047352452)");
+    expect(MODEL_LIST_USER_AGENT).toBe(USER_AGENT);
   });
 
   test("unparsable or non-object success bodies become {}", async () => {
@@ -122,12 +134,14 @@ describe("AntigravityApiClient", () => {
     expect(sent.headers).toEqual(
       orderedHeaders([
         ["user-agent", USER_AGENT],
-        ["authorization", "Bearer at"],
         ["content-type", "application/json"],
-        ["accept-encoding", "gzip"],
+        ["Content-Encoding", "gzip"],
+        ["Accept-Encoding", "gzip"],
+        ["X-Aicode-Account-Track", "consumer"],
+        ["authorization", "Bearer at"],
       ]),
     );
-    expect(JSON.parse(bodyText(sent.body))).toEqual({ project: "proj-1", requestId: "agent/s/1/t/3", request: { contents: [] }, model: "gemini-x", userAgent: "antigravity", requestType: "agent" });
+    expect(JSON.parse(gunzipSync(sent.body as Uint8Array).toString("utf8"))).toEqual({ project: "proj-1", requestId: "agent/s/1/t/3", request: { contents: [] }, model: "gemini-x", userAgent: "antigravity", requestType: "agent" });
     expect(sent.signal).toBeUndefined();
     const controller = new AbortController();
     await drain(client.streamGenerate(params, tokens, controller.signal));
@@ -178,7 +192,7 @@ describe("AntigravityApiClient", () => {
 
   test("production hosts: daily host and Google userinfo", async () => {
     const transport = new ScriptedTransport((_r, i) => (i === 0 ? json({}) : json({})));
-    const client = new AntigravityApiClient(transport, new MemoryLogger(), DAILY_HOST, USERINFO_URL);
+    const client = new AntigravityApiClient(transport, new MemoryLogger(), DAILY_HOST, USERINFO_URL, new GzipContentEncoder());
     await client.fetchUserInfo(tokens);
     expect(transport.requests.map((r) => r.url)).toEqual(["https://daily-cloudcode-pa.googleapis.com/v1internal:fetchUserInfo", "https://www.googleapis.com/oauth2/v2/userinfo"]);
   });
@@ -599,12 +613,24 @@ describe("AntigravityRunner", () => {
     expect(await drain(run())).toEqual(capture());
     await drain(run({ turns: [...turns, { role: "assistant", text: "Hello, world!" }, { role: "user", text: "again" }] as typeof turns }));
     expect(api.streams.map((p) => [p.project, p.modelWireId, p.requestId])).toEqual([
-      ["proj-1", "gemini-3.6-flash-low", "agent/uuid-1/77/uuid-2/3"],
-      ["proj-1", "gemini-3.6-flash-low", "agent/uuid-1/77/uuid-2/6"],
+      ["proj-1", "gemini-3.6-flash-low", "agent/uuid-1/77/uuid-2/1"],
+      ["proj-1", "gemini-3.6-flash-low", "agent/uuid-1/77/uuid-2/4"],
     ]);
     const body = api.streams[0]!.body as { labels: Record<string, string>; sessionId: string };
     expect(body.sessionId).toBe("-42");
     expect(body.labels.model_enum).toBe("MODEL_PLACEHOLDER_M73");
+    expect(Object.keys(body.labels)).toEqual([
+      "cascade_id",
+      "last_step_index",
+      "model_enum",
+      "request_id",
+      "root_cascade_id",
+      "trajectory_id",
+      "trajectory_source",
+      "used_claude",
+      "used_claude_conservative",
+      "used_non_gemini_model",
+    ]);
   });
 
   test("an account without a project is an auth error", async () => {

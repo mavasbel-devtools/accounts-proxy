@@ -8,7 +8,7 @@ import { excludedModelIds, thinkingDefaultFor, toModelDescriptors } from "@accou
 import { sanitizeSchema } from "@accounts-proxy/provider-antigravity/domain/gemini-schema.ts";
 import { extractProjectIds } from "@accounts-proxy/provider-antigravity/domain/project.ts";
 import { formatUsage, parseGroupModels, toQuotaSnapshot } from "@accounts-proxy/provider-antigravity/domain/quota.ts";
-import { mintSessionId, TrajectoryState } from "@accounts-proxy/provider-antigravity/domain/trajectory.ts";
+import { mintSessionId, TrajectoryState, type TrajectorySnapshot } from "@accounts-proxy/provider-antigravity/domain/trajectory.ts";
 
 const ref = join(import.meta.dir, "..", "reference", "plugin-ba0ae60", "domain");
 const load = async <T>(path: string): Promise<T> => (await import(join(ref, path))) as T;
@@ -86,30 +86,38 @@ describe("trajectory parity", () => {
     }
   });
 
-  test("snapshot sequence over a multi-turn, tool-loop, model-switch, new-conversation scenario", () => {
-    const refUuid = counter();
+  test("measured 2.42.0 trajectory labels/requestId/step sequence over a multi-turn, tool-loop, model-switch, new-conversation scenario", () => {
     const ourUuid = counter();
     const now = () => 1_790_000_000_000;
-    const reference = new R.trajectory.TrajectoryStateService({ random: { uuid: refUuid }, clock: { now }, identity: { load: () => "-123456789012345678", save: () => {} } });
-    const ours = new TrajectoryState({ sessionUuid: ourUuid(), sessionId: "-123456789012345678", uuid: ourUuid, now });
+    const ours = new TrajectoryState({ sessionUuid: "s", sessionId: "-42", uuid: ourUuid, now });
     const u = (text: string) => ({ role: "user" as const, text });
     const a = (text: string) => ({ role: "assistant" as const, text });
     const t = { role: "tool" as const, text: "out", toolCallId: "c1", toolName: "ls" };
-    const steps: [string, string, Parameters<TrajectoryState["begin"]>[2], boolean][] = [
-      ["gemini-3.6-flash-low", "MODEL_PLACEHOLDER_M73", [u("hi")], true],
-      ["gemini-3.6-flash-low", "MODEL_PLACEHOLDER_M73", [u("hi"), a("x"), t], true],
-      ["claude-sonnet-5", "MODEL_X", [u("hi"), a("x"), t, a("y"), u("more")], true],
-      ["claude-sonnet-5", "MODEL_X", [u("hi"), a("x"), t, a("y"), u("more")], false],
-      ["gpt-oss-120b", "MODEL_G", [u("hi"), a("x"), t, a("y"), u("more"), a("z"), t], true],
-      ["gemini-3.6-flash-low", "M", [u("other topic")], true],
-      ["gemini-3.6-flash-low", "M", [a("no user")], true],
+    const labels = (cascade: string, step: string, modelEnum: string, requestId: string, trajectoryId: string, used: boolean, execution?: string) => ({
+      ...(execution !== undefined ? { last_execution_id: execution } : {}),
+      cascade_id: cascade,
+      last_step_index: step,
+      model_enum: modelEnum,
+      request_id: requestId,
+      root_cascade_id: cascade,
+      trajectory_id: trajectoryId,
+      trajectory_source: "CORTEX_TRAJECTORY_SOURCE_CASCADE_CLIENT",
+      used_claude: String(used),
+      used_claude_conservative: String(used),
+      used_non_gemini_model: String(used),
+    });
+    const steps: [string, string, Parameters<TrajectoryState["begin"]>[2], boolean, TrajectorySnapshot][] = [
+      ["gemini-3.6-flash-low", "MODEL_PLACEHOLDER_M73", [u("hi")], true, { requestId: "agent/s/1790000000000/u-1/1", sessionId: "-42", labels: labels("s", "0", "MODEL_PLACEHOLDER_M73", "u-1-0", "u-1", false) }],
+      ["gemini-3.6-flash-low", "MODEL_PLACEHOLDER_M73", [u("hi"), a("x"), t], true, { requestId: "agent/s/1790000000000/u-1/4", sessionId: "-42", labels: labels("s", "3", "MODEL_PLACEHOLDER_M73", "u-1-3", "u-1", false) }],
+      ["claude-sonnet-5", "MODEL_X", [u("hi"), a("x"), t, a("y"), u("more")], true, { requestId: "agent/s/1790000000000/u-1/6", sessionId: "-42", labels: labels("s", "5", "MODEL_X", "u-1-5", "u-1", true, "u-2") }],
+      ["claude-sonnet-5", "MODEL_X", [u("hi"), a("x"), t, a("y"), u("more")], false, { requestId: "agent/s/1790000000000/u-1/8", sessionId: "-42", labels: labels("s", "7", "MODEL_X", "u-1-7", "u-1", true, "u-3") }],
+      ["gpt-oss-120b", "MODEL_G", [u("hi"), a("x"), t, a("y"), u("more"), a("z"), t], true, { requestId: "agent/s/1790000000000/u-1/8", sessionId: "-42", labels: labels("s", "7", "MODEL_G", "u-1-7", "u-1", true, "u-3") }],
+      ["gemini-3.6-flash-low", "M", [u("other topic")], true, { requestId: "agent/s/1790000000000/u-4/1", sessionId: "-42", labels: labels("s", "0", "M", "u-4-0", "u-4", false) }],
+      ["gemini-3.6-flash-low", "M", [a("no user")], true, { requestId: "agent/s/1790000000000/u-5/1", sessionId: "-42", labels: labels("s", "0", "M", "u-5-0", "u-5", false) }],
     ];
-    for (const [model, modelEnum, messages, complete] of steps) {
-      expect(ours.begin(model, modelEnum, messages)).toEqual(reference.begin(model, modelEnum, messages));
-      if (complete) {
-        ours.complete();
-        reference.complete();
-      }
+    for (const [model, modelEnum, messages, complete, expected] of steps) {
+      expect(ours.begin(model, modelEnum, messages)).toEqual(expected);
+      if (complete) ours.complete();
     }
   });
 });

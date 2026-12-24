@@ -1,0 +1,47 @@
+{
+  "schema": "recon-request/2",
+  "run": "antigravity/2026-12-23-21-44-58/login",
+  "client": "antigravity",
+  "clientVersion": "2.42.0",
+  "cell": "antigravity",
+  "mode": "mitm",
+  "seq": 4,
+  "flowId": "parity-2.42.0",
+  "wallAtMs": 0,
+  "atMs": 0,
+  "method": "POST",
+  "url": "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels",
+  "httpVersion": "HTTP/1.1",
+  "headers": [
+    [
+      "Host",
+      "daily-cloudcode-pa.googleapis.com"
+    ],
+    [
+      "User-Agent",
+      "antigravity/hub/2.42.0 (aidev_client; os_type=darwin; arch=arm64; cl=1047352452)"
+    ],
+    [
+      "Content-Length",
+      "30"
+    ],
+    [
+      "Authorization",
+      "Bearer <REDACTED:authorization>"
+    ],
+    [
+      "Content-Type",
+      "application/json"
+    ],
+    [
+      "X-Aicode-Account-Track",
+      "consumer"
+    ],
+    [
+      "Accept-Encoding",
+      "gzip"
+    ]
+  ],
+  "body": "{\"project\":\"aicode-consumers\"}",
+  "bodyEncoding": "utf8"
+}

@@ -23,15 +23,17 @@ import {
 
 /** A log in which a client states its own authentication state. */
 export interface LoginSignal {
+  /** Credential file, relative to the sandbox home, whose existence means the profile is signed in. */
+  readonly marker?: string;
   /**
    * Glob, relative to the sandbox home, of the log; several when the client writes it in more than one place. A `*`
    * matches one path segment. The newest log across every glob decides.
    */
-  readonly glob: string | readonly string[];
+  readonly glob?: string | readonly string[];
   /** Regex whose capture group 1 is the state. Every match is read; the last one is the current state. */
-  readonly statePattern: string;
+  readonly statePattern?: string;
   /** The state value that means the profile is signed in. */
-  readonly signedInState: string;
+  readonly signedInState?: string;
 }
 
 /** Static description of one client. */
@@ -47,7 +49,7 @@ export interface ReconClient {
   readonly binary: Bind;
   readonly versionArgs: readonly string[];
   /** Read the version from a JSON manifest instead of running the binary (GUI apps that ignore --version). */
-  readonly versionManifest?: { readonly path: string; readonly key: string };
+  readonly versionManifest?: { readonly path: string; readonly key: string; readonly format?: "json" | "plist" };
   readonly readonlyBinds: readonly Bind[];
   /** Real directories that the guard fingerprints before and after every run. */
   readonly guards: readonly string[];
@@ -139,10 +141,14 @@ export function resolveBinary(name: string): string {
   return realpathSync(found);
 }
 
-/** Antigravity ships as an unpacked Electron app; allow an explicit override for other machines. */
-function antigravityRoot(): string {
+/**
+ * Antigravity ships as an unpacked Electron app; the Linux unpacked app and the macOS `.app` bundle live at different
+ * paths, and an explicit override wins for other machines.
+ */
+export function antigravityRoot(platform: NodeJS.Platform = process.platform): string {
   const override = process.env.ACCOUNTS_PROXY_RECON_ANTIGRAVITY_HOME;
-  const root = override && override.trim() !== "" ? override : join(homedir(), "Downloads", "Antigravity IDE");
+  const defaultRoot = platform === "darwin" ? "/Applications/Antigravity.app" : join(homedir(), "Downloads", "Antigravity IDE");
+  const root = override && override.trim() !== "" ? override : defaultRoot;
   if (!existsSync(root)) {
     throw new Error(`Antigravity IDE not found at ${root} (set ACCOUNTS_PROXY_RECON_ANTIGRAVITY_HOME)`);
   }
@@ -157,6 +163,25 @@ export function hasAntigravityBundle(): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Discover the `agy` CLI the same way the installed client does: an explicit override, else `agy` on PATH. The path
+ * is resolved to its real target so a bind never points at a moving symlink.
+ */
+export function agyBinary(platform: NodeJS.Platform = process.platform): string {
+  const override = process.env.ACCOUNTS_PROXY_RECON_AGY_BIN;
+  if (override && override.trim() !== "") {
+    if (!existsSync(override)) {
+      throw new Error(`agy CLI not found at ${override} (set ACCOUNTS_PROXY_RECON_AGY_BIN)`);
+    }
+    return realpathSync(override);
+  }
+  if (platform === "darwin") {
+    const local = join(homedir(), ".local", "bin", "agy");
+    if (existsSync(local)) return realpathSync(local);
+  }
+  return resolveBinary("agy");
 }
 
 const home = homedir();
@@ -285,17 +310,21 @@ function codex(): ReconClient {
 
 /** Antigravity IDE: Gemini / Cloud Code Assist envelope through its Go language server. */
 function antigravity(): ReconClient {
-  const root = antigravityRoot();
+  const mac = process.platform === "darwin";
+  const root = antigravityRoot(process.platform);
   // Launch the Electron binary directly: `bin/antigravity-ide` is the CLI dispatcher and exits silently under a
-  // sandboxed, display-only launch.
-  const target = `${INSTALL_ROOT}/antigravity/antigravity-ide`;
+  // sandboxed, display-only launch. On macOS the bundle's `Contents/MacOS/Antigravity` is the equivalent executable.
+  const target = mac
+    ? `${INSTALL_ROOT}/antigravity/Contents/MacOS/Antigravity`
+    : `${INSTALL_ROOT}/antigravity/antigravity-ide`;
+  const binarySource = mac ? join(root, "Contents", "MacOS", "Antigravity") : join(root, "antigravity-ide");
   const userData = `${HOME_IN_SANDBOX}/.antigravity/user-data`;
   const cache = `${HOME_IN_SANDBOX}/.cache/Antigravity IDE`;
   const userState = `${HOME_IN_SANDBOX}/.antigravity-ide`;
   const guiFlags = [
     "--no-sandbox",
     "--disable-gpu",
-    "--ozone-platform=x11",
+    ...(mac ? [] : ["--ozone-platform=x11"]),
     // The chat input is driven through the DevTools protocol, because the private display has no window manager and
     // coordinate clicks into the panel are a guess. The port is substituted per run.
     "--remote-debugging-port=@CDP_PORT@",
@@ -307,14 +336,18 @@ function antigravity(): ReconClient {
     `--crash-dumps-dir=${userState}/crashes`,
     "--skip-welcome",
     "--skip-release-notes",
-    // The sandbox has no keyring by default and must never reach the operator's: `session: true` starts a private bus
-    // and keyring inside the profile, and this flag points Chromium at it explicitly instead of letting detection pick.
-    // Measured: without the keyring the token stayed in memory and the next launch started signed out again.
-    "--password-store=gnome-libsecret",
+    // Linux has no keyring by default and must never reach the operator's: `session: true` starts a private bus and
+    // keyring inside the profile, and this flag points Chromium at it explicitly instead of letting detection pick.
+    // Measured: without the keyring the token stayed in memory and the next launch started signed out again. On
+    // macOS there is no D-Bus session; Chromium uses the isolated profile's mock keychain instead of the host's.
+    ...(mac ? ["--use-mock-keychain"] : ["--password-store=gnome-libsecret"]),
     "--ignore-certificate-errors",
     // Some Electron network contexts ignore the flag above; the SPKI pin list covers the run's CA in every context.
     "--ignore-certificate-errors-spki-list=@CA_SPKI@",
   ];
+  const versionManifest = mac
+    ? { path: join(root, "Contents", "Info.plist"), key: "CFBundleShortVersionString", format: "plist" as const }
+    : { path: join(root, "resources", "app", "package.json"), key: "version", format: "json" as const };
   return {
     id: "antigravity",
     label: "Antigravity IDE",
@@ -323,19 +356,21 @@ function antigravity(): ReconClient {
     // The main window's title is the app name when no folder is open and the product name once one is: measured
     // `antigravity-ide` on a fresh profile and `Antigravity` on an opened workspace. The search is a regex.
     windowName: "[Aa]ntigravity",
-    session: true,
-    binary: { source: join(root, "antigravity-ide"), target },
+    session: !mac,
+    binary: { source: binarySource, target },
     versionArgs: ["--version"],
-    versionManifest: { path: join(root, "resources", "app", "package.json"), key: "version" },
+    versionManifest,
     readonlyBinds: [{ source: root, target: `${INSTALL_ROOT}/antigravity` }],
     guards: [
       join(home, ".gemini"),
+      join(home, ".antigravity"),
       join(home, ".config", "Antigravity IDE"),
       join(home, ".config", "Antigravity"),
       join(home, ".antigravity-ide"),
       join(home, ".cache", "Antigravity IDE"),
       join(home, ".cache", "Antigravity"),
       join(home, ".config", "gcloud"),
+      ...(mac ? [join(home, "Library", "Application Support", "Antigravity")] : []),
     ],
     identityGuards: identityGuards(),
     env: {},
@@ -343,13 +378,14 @@ function antigravity(): ReconClient {
       ".gemini/antigravity-ide",
       ".gemini/config",
       ".config/Antigravity IDE",
+      ".antigravity/user-data",
       ".antigravity-ide/extensions",
       ".cache/Antigravity IDE",
     ],
-    // Chromium keeps its safe-storage key in the user-data dir when no keyring is reachable, and Google credentials
-    // have no single documented file name; presence is reported by profile growth instead.
-    authMarkers: [],
-    processMarker: "antigravity-ide",
+    // Antigravity 2.42 stores the standalone OAuth token under `.gemini`; older Electron profiles kept it in safe
+    // storage with no single file name. The marker is hashed in the login record, never exported.
+    authMarkers: [".gemini/jetski-standalone-oauth-token-unified"],
+    processMarker: mac ? "Antigravity.app/Contents/MacOS/Antigravity" : "antigravity-ide",
     defaultCommand: [target, ...guiFlags, "--proxy-server=http://127.0.0.1:0"],
     loginCommand: [target, ...guiFlags],
     // The sign-in path as labels, in order: answer the workspace-trust modal, cancel the pre-2.0 settings migration
@@ -365,12 +401,9 @@ function antigravity(): ReconClient {
     // client's own auth log, and by a real inference capture, rather than by a file we guessed the name of.
     loginSignals: [
       {
-        // With `--user-data-dir` the logs live under it; a profile created before that flag kept them in `.config`.
-        // Measured 2026-10-21: a fresh profile wrote `signedIn` only to `.antigravity/user-data/logs/<stamp>/auth.log`,
-        // so a signal reading `.config` alone missed a completed login.
-        glob: [".antigravity/user-data/logs/*/auth.log", ".config/Antigravity IDE/logs/*/auth.log"],
-        statePattern: String.raw`Auth state changed to: (\w+)`,
-        signedInState: "signedIn",
+        // Measured on 2.42.0: the standalone language server writes this token file after the OAuth callback; no
+        // `auth.log` state line was written by this version.
+        marker: ".gemini/jetski-standalone-oauth-token-unified",
       },
     ],
     timeoutMs: 90_000,
@@ -449,6 +482,12 @@ export function guardedPaths(client: ReconClient): string[] {
 /** Version reported by the installed client itself, or by its manifest for GUI apps. */
 export function detectVersion(client: ReconClient): string {
   if (client.versionManifest) {
+    if (client.versionManifest.format === "plist") {
+      return execFileSync("plutil", ["-extract", client.versionManifest.key, "raw", "-o", "-", client.versionManifest.path], {
+        encoding: "utf8",
+        timeout: 15_000,
+      }).trim();
+    }
     const manifest = JSON.parse(readFileSync(client.versionManifest.path, "utf8")) as Record<string, unknown>;
     return String(manifest[client.versionManifest.key]);
   }

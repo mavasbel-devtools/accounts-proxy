@@ -24,8 +24,8 @@ export const SUCCESS_REDIRECT = "https://antigravity.google/auth-success?app=ant
 export const DAILY_HOST = "https://daily-cloudcode-pa.googleapis.com";
 /** UA law (source wire law 1): verbatim from the authorized capture; cloudcode-pa is client-gated on it. */
 export const USER_AGENT = ANTIGRAVITY_PROFILE.userAgent;
-/** Measured agy 1.6.3 CLI User-Agent: fetchAvailableModels returns the full roster only with this exact string. */
-export const MODEL_LIST_USER_AGENT = "antigravity/cli/1.6.3 (aidev_client; os_type=linux; arch=amd64; cl=1050865876; auth_method=consumer)";
+/** 2.42.0 hub client User-Agent; the verified capture sends it on the model-list request too (same as USER_AGENT). */
+export const MODEL_LIST_USER_AGENT = ANTIGRAVITY_PROFILE.userAgent;
 export const IDE_METADATA = { ideType: ANTIGRAVITY_PROFILE.ideType, ideVersion: ANTIGRAVITY_PROFILE.ideVersion, ideName: ANTIGRAVITY_PROFILE.ideName } as const;
 
 /** Source TokenLifecycleService / RefreshSessionUseCase.ensureFresh: refresh when ≤ 120 s remain. */

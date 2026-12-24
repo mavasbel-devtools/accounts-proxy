@@ -1,17 +1,22 @@
-// Port of opencode-antigravity-auth @ 5c6f7c2 domain/services/TrajectoryStateService.ts (blob e01e9aac).
-// Capture-verified IDE trajectory envelope (2026-08-25, 2026-09-26): 5-segment requestId, per-install int64 sessionId
-// (exact decimal string; never Number()), ordered labels, step cadence 2,5,7,9,…, last_execution_id rotation.
-// Pure: randomness and time arrive as functions; the persisted sessionId is supplied by the caller.
+// Port of opencode-antigravity-auth @ 5c6f7c2 domain/services/TrajectoryStateService.ts (blob e01e9aac), updated to
+// the measured 2.42.0 hub client capture (2026-12-23): 5-segment requestId, per-install int64 sessionId (exact
+// decimal string; never Number()), ordered labels with cascade/request/source keys, first step index 0, step cadence
+// 0,3,5,7,…, last_execution_id rotation. Pure: randomness and time arrive as functions; the persisted sessionId is
+// supplied by the caller.
 import type { ChatMessage } from "@accounts-proxy/provider-antigravity/domain/generate.ts";
 
 export type ModelFamily = "gemini" | "claude" | "other";
 
-/** Exact captured key order: last_execution_id (when present) first. */
+/** Exact captured key order: last_execution_id (when present) first, then the measured 2.42.0 keys. */
 export type TrajectoryLabels = {
   readonly last_execution_id?: string;
+  readonly cascade_id: string;
   readonly last_step_index: string;
   readonly model_enum: string;
+  readonly request_id: string;
+  readonly root_cascade_id: string;
   readonly trajectory_id: string;
+  readonly trajectory_source: string;
   readonly used_claude: string;
   readonly used_claude_conservative: string;
   readonly used_non_gemini_model: string;
@@ -98,7 +103,7 @@ export class TrajectoryState {
     if (this.conversation === undefined || !isContinuation(this.conversation.lastSignature, messages)) {
       this.conversation = {
         trajectoryUuid: this.deps.uuid(),
-        stepCounter: 2,
+        stepCounter: 0,
         completedStreams: 0,
         usedClaude: false,
         usedClaudeConservative: false,
@@ -125,9 +130,13 @@ export class TrajectoryState {
       conv.lastExecutionId = undefined;
     }
     const labels: TrajectoryLabels = {
+      cascade_id: this.deps.sessionUuid,
       last_step_index: String(conv.stepCounter),
       model_enum: modelEnum,
+      request_id: `${conv.trajectoryUuid}-${conv.stepCounter}`,
+      root_cascade_id: this.deps.sessionUuid,
       trajectory_id: conv.trajectoryUuid,
+      trajectory_source: "CORTEX_TRAJECTORY_SOURCE_CASCADE_CLIENT",
       used_claude: String(conv.usedClaude),
       used_claude_conservative: String(conv.usedClaudeConservative),
       used_non_gemini_model: String(conv.usedNonGeminiModel),
