@@ -1,0 +1,85 @@
+{
+  "client": "claude-code",
+  "clientVersion": "2.1.352",
+  "binary": "claude-observer",
+  "binarySha256": "366bea1a9845844a54b928f99fb746a1c1924c3eaceac684b9f601e7a65d5148",
+  "artifactEvidenceId": "ev_3d3f3a5d2e5aba3379887a4eb54dc8c04afd7c4f38fe5f24ca2136777d4f16ca",
+  "toolStatus": "REA inspect_artifact completed; Ghidra open/search_strings failed and the REA namespace later became unavailable",
+  "limitations": [
+    "Ghidra failed to import the bun-standalone Mach-O: DuplicateNameException __TEXT __text already exists",
+    "raw byte search records literal presence, not a seam call site",
+    "live precondition refused with 403 oauth_not_allowed_for_organization"
+  ],
+  "seeds": [
+    {
+      "seed": "/v1/messages",
+      "evidence_id": "ev_3d3f3a5d2e5aba3379887a4eb54dc8c04afd7c4f38fe5f24ca2136777d4f16ca",
+      "match": true,
+      "no_match": false,
+      "offset": 79918674,
+      "context_sha256": "966c2c435a257a9b329676f04cdb8cb92e0f15cf5d80c0e7114b6320bba1f75d",
+      "semantic_binding": "unknown \u2014 Ghidra import failed (DuplicateNameException __TEXT __text already exists); REA JavaScript app analysis cannot read the bun-standalone Mach-O directly",
+      "note": "raw literal occurrence only; not evidence of a call site"
+    },
+    {
+      "seed": "anthropic-beta",
+      "evidence_id": "ev_3d3f3a5d2e5aba3379887a4eb54dc8c04afd7c4f38fe5f24ca2136777d4f16ca",
+      "match": true,
+      "no_match": false,
+      "offset": 77835364,
+      "context_sha256": "f7c140b58b93df6388ff37e74edf3d4340ad6ab6155803bf6b869f46f8d89742",
+      "semantic_binding": "unknown \u2014 Ghidra import failed (DuplicateNameException __TEXT __text already exists); REA JavaScript app analysis cannot read the bun-standalone Mach-O directly",
+      "note": "raw literal occurrence only; not evidence of a call site"
+    },
+    {
+      "seed": "metadata.user_id",
+      "evidence_id": "ev_3d3f3a5d2e5aba3379887a4eb54dc8c04afd7c4f38fe5f24ca2136777d4f16ca",
+      "match": false,
+      "no_match": true,
+      "offset": null,
+      "context_sha256": null,
+      "semantic_binding": "unknown \u2014 Ghidra import failed (DuplicateNameException __TEXT __text already exists); REA JavaScript app analysis cannot read the bun-standalone Mach-O directly",
+      "note": "raw literal occurrence only; not evidence of a call site"
+    },
+    {
+      "seed": "thinking",
+      "evidence_id": "ev_3d3f3a5d2e5aba3379887a4eb54dc8c04afd7c4f38fe5f24ca2136777d4f16ca",
+      "match": true,
+      "no_match": false,
+      "offset": 57087282,
+      "context_sha256": "d78e513e64f18df48dea42b3aa3103d5b9e8cb9cf58ebcd33e1a4bcd3eff8c3a",
+      "semantic_binding": "unknown \u2014 Ghidra import failed (DuplicateNameException __TEXT __text already exists); REA JavaScript app analysis cannot read the bun-standalone Mach-O directly",
+      "note": "raw literal occurrence only; not evidence of a call site"
+    },
+    {
+      "seed": "tool_use",
+      "evidence_id": "ev_3d3f3a5d2e5aba3379887a4eb54dc8c04afd7c4f38fe5f24ca2136777d4f16ca",
+      "match": true,
+      "no_match": false,
+      "offset": 77818433,
+      "context_sha256": "122a3b8e1fdf320bc704550c8460843294840449b6cadfe6c2026d39d0d29954",
+      "semantic_binding": "unknown \u2014 Ghidra import failed (DuplicateNameException __TEXT __text already exists); REA JavaScript app analysis cannot read the bun-standalone Mach-O directly",
+      "note": "raw literal occurrence only; not evidence of a call site"
+    },
+    {
+      "seed": "system",
+      "evidence_id": "ev_3d3f3a5d2e5aba3379887a4eb54dc8c04afd7c4f38fe5f24ca2136777d4f16ca",
+      "match": true,
+      "no_match": false,
+      "offset": 54183820,
+      "context_sha256": "49b4180c9f00081d0fd2cb7ce91c218cd41f5a7e3c035ba84594fa22791fec5c",
+      "semantic_binding": "unknown \u2014 Ghidra import failed (DuplicateNameException __TEXT __text already exists); REA JavaScript app analysis cannot read the bun-standalone Mach-O directly",
+      "note": "raw literal occurrence only; not evidence of a call site"
+    },
+    {
+      "seed": "model",
+      "evidence_id": "ev_3d3f3a5d2e5aba3379887a4eb54dc8c04afd7c4f38fe5f24ca2136777d4f16ca",
+      "match": true,
+      "no_match": false,
+      "offset": 54199138,
+      "context_sha256": "c481c714cc8af7db0533e4cff01403380562a7611c5b9038e91f66f424749ab4",
+      "semantic_binding": "unknown \u2014 Ghidra import failed (DuplicateNameException __TEXT __text already exists); REA JavaScript app analysis cannot read the bun-standalone Mach-O directly",
+      "note": "raw literal occurrence only; not evidence of a call site"
+    }
+  ]
+}

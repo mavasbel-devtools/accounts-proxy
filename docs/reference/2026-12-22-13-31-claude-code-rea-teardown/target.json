@@ -1,0 +1,12 @@
+{
+  "client": "claude-code",
+  "clientVersion": "2.1.352",
+  "versionOutput": "2.1.352 (Claude Code)",
+  "livePath": "/opt/homebrew/Caskroom/claude-code/2.1.352/claude",
+  "liveSha256": "366bea1a9845844a54b928f99fb746a1c1924c3eaceac684b9f601e7a65d5148",
+  "observerCopy": "/private/var/folders/_m/jyv5nmsn4y305mjjcm_4fq240000gn/T/opencode/ses_d9a4a978bffePcXS1fkzerdvlo/2026-12-22-13-31-claude-code-rea-teardown-plan/claude-observer",
+  "observerSha256": "366bea1a9845844a54b928f99fb746a1c1924c3eaceac684b9f601e7a65d5148",
+  "format": "bun-standalone",
+  "measuredAt": "2026-12-22T13:48:14-06:00",
+  "baseCommit": "b770f8ea1bec18f351172471c243b3042c84ca4a"
+}

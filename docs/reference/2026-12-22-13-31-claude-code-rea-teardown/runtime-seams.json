@@ -1,0 +1,17 @@
+{
+  "client": "claude-code",
+  "clientVersion": "2.1.352",
+  "measured": false,
+  "reason": "live precondition refused with HTTP 403 oauth_not_allowed_for_organization before any provider turn",
+  "preconditions": "preconditions.log",
+  "turns": {
+    "minimal": "not run (blocked by live precondition)",
+    "tool": "not run (blocked by live precondition)",
+    "steering": "not run (blocked by live precondition)"
+  },
+  "seams": [
+    {"code":"O","status":"unknown","reason":"live precondition refused before turn","verifier":"Claude account with organization OAuth allowed"},
+    {"code":"I","status":"unknown","reason":"live precondition refused before turn","verifier":"Claude account with organization OAuth allowed"},
+    {"code":"S","status":"unknown","reason":"live precondition refused before turn","verifier":"Claude account with organization OAuth allowed"}
+  ]
+}

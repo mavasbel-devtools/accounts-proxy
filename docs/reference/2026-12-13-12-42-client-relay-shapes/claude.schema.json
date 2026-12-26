@@ -1,0 +1,68 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "claude relay shape",
+  "type": "object",
+  "required": [
+    "client",
+    "clientVersion",
+    "clientDigest",
+    "provenance",
+    "transport",
+    "seams",
+    "envelope",
+    "unknowns"
+  ],
+  "properties": {
+    "client": {
+      "const": "claude"
+    },
+    "clientVersion": {
+      "type": "string"
+    },
+    "clientDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "provenance": {
+      "type": "object"
+    },
+    "transport": {
+      "type": "object"
+    },
+    "seams": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "status"
+        ],
+        "properties": {
+          "code": {
+            "enum": [
+              "O",
+              "I",
+              "S"
+            ]
+          },
+          "status": {
+            "enum": [
+              "measured",
+              "unknown"
+            ]
+          }
+        }
+      }
+    },
+    "envelope": {
+      "type": "object"
+    },
+    "unknowns": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

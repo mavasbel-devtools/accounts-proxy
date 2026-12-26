@@ -20,6 +20,9 @@ S = steering envelope), address in the traced build, hits on a completed turn, l
 | agy | I | `v1internal GenerateContentResponse.ProtoReflect` | `0x10099c340` | 28 (tool turn), 14 (minimal) | `probe4.log`, `probe3.log`, `breakpoint list` |
 | agy | S | `FetchAvailableModelsRequest.ProtoReflect` (model list) | `0x100998b50` | 3 | `obs/hits.log`, `breakpoint list` |
 | agy | S | `local Backend.SendUserCascadeMessage` (cascade builder, in-process) | `0x1037f7e50` | 1 | `probe4.log`, `breakpoint list` |
+| claude | O | unknown (live precondition refused 403) | — | 0 | `docs/reference/2026-12-22-13-31-claude-code-rea-teardown/preconditions.log` |
+| claude | I | unknown (live precondition refused 403) | — | 0 | `docs/reference/2026-12-22-13-31-claude-code-rea-teardown/preconditions.log` |
+| claude | S | unknown (live precondition refused 403) | — | 0 | `docs/reference/2026-12-22-13-31-claude-code-rea-teardown/preconditions.log` |
 
 Refuted (0 hits on completed turns, kept as negative evidence): `agy` O/S
 `SendUserCascadeMessageRequest.ProtoReflect` `0x100a57150`; `agy` S `protoTrajectory.StepSize` `0x100917380`.
@@ -28,7 +31,7 @@ Refuted (0 hits on completed turns, kept as negative evidence): `agy` O/S
 
 # Rewrite table (substitutions the proxy may apply, per control point)
 
-`agy` rows measured 2026-12-13 (amendment A); `claude` / `codex` rows pending their seams (steps 4–5 blocked).
+`agy` rows measured 2026-12-13 (amendment A); `claude` rows remain unknown after the 2026-12-22 403 live precondition; `codex` rows pending their seams.
 
 | client | seam | substitution | value source | status |
 |---|---|---|---|---|

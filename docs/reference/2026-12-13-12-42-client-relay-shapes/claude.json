@@ -1,0 +1,55 @@
+{
+  "client": "claude",
+  "clientVersion": "2.1.352",
+  "clientDigest": "366bea1a9845844a54b928f99fb746a1c1924c3eaceac684b9f601e7a65d5148",
+  "provenance": {
+    "plan": "docs/plans/2026-12-22-13-31-claude-code-rea-teardown-plan.md",
+    "evidence": "docs/reference/2026-12-22-13-31-claude-code-rea-teardown/",
+    "target": "docs/reference/2026-12-22-13-31-claude-code-rea-teardown/target.json",
+    "static": "static-anchors.json",
+    "preconditions": "preconditions.log",
+    "runtime": "runtime-seams.json"
+  },
+  "transport": {
+    "printFlag": "-p",
+    "sessionPersistence": "disabled with --no-session-persistence",
+    "endpoint": "unknown \u2014 live provider turn refused before wire observation"
+  },
+  "seams": [
+    {
+      "code": "O",
+      "status": "unknown",
+      "controlPoint": "unknown",
+      "reason": "403 oauth_not_allowed_for_organization",
+      "verifier": "live Claude Code turn"
+    },
+    {
+      "code": "I",
+      "status": "unknown",
+      "controlPoint": "unknown",
+      "reason": "403 oauth_not_allowed_for_organization",
+      "verifier": "live Claude Code turn"
+    },
+    {
+      "code": "S",
+      "status": "unknown",
+      "controlPoint": "unknown",
+      "reason": "403 oauth_not_allowed_for_organization",
+      "verifier": "live Claude Code turn"
+    }
+  ],
+  "envelope": {
+    "requestHeaders": null,
+    "requestBodyKeys": null,
+    "responseBodyKeys": null,
+    "systemPromptSteering": null,
+    "thinking": null,
+    "toolProtocol": null
+  },
+  "unknowns": [
+    "live outbound request envelope and header order",
+    "live inbound response shape",
+    "live steering control points for --append-system-prompt, --model and --effort",
+    "semantic binding of static string literals to JavaScript call sites"
+  ]
+}
