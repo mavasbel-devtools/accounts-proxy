@@ -52,32 +52,32 @@
         <mxCell id="e-configs-clients" value="selects ap-&lt;provider&gt; and model" edge="1" parent="1" source="configs" target="clients" style="endArrow=block;dashed=1;labelBackgroundColor=#ffffff;html=1;">
           <mxGeometry relative="1" as="geometry"><mxPoint x="55" y="0" as="offset"/></mxGeometry>
         </mxCell>
-        <mxCell id="e-claude" value="route" edge="1" parent="1" source="daemon" target="claude" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
-          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        <mxCell id="e-claude" value="route" edge="1" parent="1" source="daemon" target="claude" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry x="0.85" relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e-antigravity" value="route" edge="1" parent="1" source="daemon" target="antigravity" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
-          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        <mxCell id="e-antigravity" value="route" edge="1" parent="1" source="daemon" target="antigravity" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry x="0.85" relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e-relay-agy" value="route" edge="1" parent="1" source="daemon" target="relay-agy" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
-          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        <mxCell id="e-relay-agy" value="route" edge="1" parent="1" source="daemon" target="relay-agy" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry x="0.85" relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e-openai" value="route" edge="1" parent="1" source="daemon" target="openai" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
-          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        <mxCell id="e-openai" value="route" edge="1" parent="1" source="daemon" target="openai" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry x="0.85" relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e-openrouter" value="route" edge="1" parent="1" source="daemon" target="openrouter" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
-          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        <mxCell id="e-openrouter" value="route" edge="1" parent="1" source="daemon" target="openrouter" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry x="0.85" relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e-opencode" value="route" edge="1" parent="1" source="daemon" target="opencode" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
-          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        <mxCell id="e-opencode" value="route" edge="1" parent="1" source="daemon" target="opencode" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry x="0.85" relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e-opencode-go" value="route" edge="1" parent="1" source="daemon" target="opencode-go" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
-          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        <mxCell id="e-opencode-go" value="route" edge="1" parent="1" source="daemon" target="opencode-go" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry x="0.85" relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e-cheaper-inference" value="route" edge="1" parent="1" source="daemon" target="cheaper-inference" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
-          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        <mxCell id="e-cheaper-inference" value="route" edge="1" parent="1" source="daemon" target="cheaper-inference" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry x="0.85" relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="e-freeai" value="route" edge="1" parent="1" source="daemon" target="freeai" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
-          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        <mxCell id="e-freeai" value="route" edge="1" parent="1" source="daemon" target="freeai" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;">
+          <mxGeometry x="0.85" relative="1" as="geometry"/>
         </mxCell>
         <mxCell id="legend" value="Legend: the daemon routes a request to the provider only when that model serves the request format natively; credentials live in accounts.json. Subscription providers keep OAuth sessions; API-key gateways store a key entered at a hidden prompt. relay-agy and antigravity share the Google account pool; opencode and opencode-go share one OpenCode Console account." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;" vertex="1" parent="1">
           <mxGeometry x="40" y="570" width="970" height="45" as="geometry"/>
