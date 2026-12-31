@@ -25,6 +25,7 @@ describe("account roster", () => {
       "opencode-go": "opencode",
       "cheaper-inference": "cheaper-inference",
       "relay-agy": "antigravity",
+      freeai: "freeai",
     };
     for (const provider of PROVIDER_IDS) {
       const owner = accountOwner(provider);

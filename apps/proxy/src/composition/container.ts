@@ -43,6 +43,9 @@ import type {
 import { CheaperCatalogSource, CheaperKeyLogin, CheaperQuota } from "@accounts-proxy/provider-cheaper-inference/adapters/outbound/cheaper-inference-adapters.ts";
 import { CHEAPER_BUILTIN } from "@accounts-proxy/provider-cheaper-inference/domain/builtin-models.ts";
 import { CHEAPER_SPEC, PUBLIC_MODELS_URL as CHEAPER_PUBLIC_MODELS_URL } from "@accounts-proxy/provider-cheaper-inference/domain/cheaper-inference.ts";
+import { FreeAiCatalogSource, FreeAiKeyLogin } from "@accounts-proxy/provider-freeai/adapters/outbound/freeai-adapters.ts";
+import { FREEAI_BUILTIN } from "@accounts-proxy/provider-freeai/domain/builtin-models.ts";
+import { FREEAI_SPEC } from "@accounts-proxy/provider-freeai/domain/freeai.ts";
 import { ClaudeCatalog, ClaudeModelList } from "@accounts-proxy/provider-claude/adapters/outbound/claude-catalog.ts";
 import { ClaudeIdentity } from "@accounts-proxy/provider-claude/adapters/outbound/claude-identity.ts";
 import { ClaudeOAuthClient, PRODUCTION_ENDPOINTS as CLAUDE_ENDPOINTS } from "@accounts-proxy/provider-claude/adapters/outbound/claude-oauth-client.ts";
@@ -54,7 +57,7 @@ import { GatewayCatalog, GatewayModelList } from "@accounts-proxy/provider-gatew
 import { GatewayKeySession } from "@accounts-proxy/provider-gateway/adapters/outbound/gateway-key-session.ts";
 import { GatewayProvider } from "@accounts-proxy/provider-gateway/adapters/outbound/gateway-provider.ts";
 import type { GatewayModel, GatewaySpec } from "@accounts-proxy/provider-gateway/domain/gateway.ts";
-import type { GatewayCatalogPort, GatewayCatalogSourcePort, GatewayKeySessionPort } from "@accounts-proxy/provider-gateway/ports/outbound/gateway.ts";
+import { GatewayCatalogSourcePort, type GatewayCatalogPort, type GatewayKeySessionPort } from "@accounts-proxy/provider-gateway/ports/outbound/gateway.ts";
 import { JwksIdTokenVerifier } from "@accounts-proxy/provider-openai/adapters/outbound/jwks-id-token-verifier.ts";
 import { OpenAICatalog } from "@accounts-proxy/provider-openai/adapters/outbound/openai-catalog.ts";
 import { OpenAIIdentity } from "@accounts-proxy/provider-openai/adapters/outbound/openai-identity.ts";
@@ -661,6 +664,10 @@ function buildGateways(deps: GatewayDeps): GatewayGraph[] {
   if (deps.enabled.includes("cheaper-inference")) {
     const g = wire(CHEAPER_SPEC, (spec) => new CheaperCatalogSource(transport, spec.apiBase, at(CHEAPER_PUBLIC_MODELS_URL)), CHEAPER_BUILTIN);
     out.push({ ...g, keyLogin: new CheaperKeyLogin(hash, transport, g.spec.apiBase), quota: new CheaperQuota(transport, g.session, clock, g.spec.apiBase) });
+  }
+  if (deps.enabled.includes("freeai")) {
+    const g = wire(FREEAI_SPEC, (spec) => new FreeAiCatalogSource(transport, spec.apiBase), FREEAI_BUILTIN);
+    out.push({ ...g, keyLogin: new FreeAiKeyLogin(hash, transport, g.spec.apiBase) });
   }
   return out;
 }

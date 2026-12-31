@@ -22,6 +22,7 @@ are in [AGENTS.md](../AGENTS.md); the routes, fields and per-provider behaviour 
 | `@accounts-proxy/provider-openrouter` | `packages/provider-openrouter` | the `openrouter` gateway: PKCE browser login, key login, catalog, quota |
 | `@accounts-proxy/provider-opencode` | `packages/provider-opencode` | the `opencode` and `opencode-go` gateways over one OpenCode Console session: device login, key login, catalog |
 | `@accounts-proxy/provider-cheaper-inference` | `packages/provider-cheaper-inference` | the `cheaper-inference` gateway: key login, catalog, quota |
+| `@accounts-proxy/provider-freeai` | `packages/provider-freeai` | the `freeai` gateway: key login, catalog with built-in free models, native OpenAI Chat Completions only |
 | `@accounts-proxy/proxy` | `apps/proxy` | the daemon and the command line: application services, adapters, composition root, entry point |
 | `@accounts-proxy/pi-extension` | `apps/pi-extension` | the pi extension: discovery, token, provider registration inside pi's Node.js process |
 | `@accounts-proxy/test-support` | `tests/support` | fakes, replay upstreams, temporary directories, the JSON Schema checker |
@@ -115,6 +116,7 @@ abstractions) and `adapters/outbound/` (the implementations).
 | `provider-openrouter` | `openrouter-oauth-client.ts`, `openrouter-key-login.ts`, `openrouter-catalog-source.ts`, `openrouter-quota.ts` | PKCE browser login, key login, catalog, quota |
 | `provider-opencode` | `opencode-console-client.ts`, `opencode-session.ts`, `opencode-logins.ts`, `opencode-catalog-source.ts` | one OpenCode Console account for `opencode` and `opencode-go`, device login (RFC 8628), key login, catalog |
 | `provider-cheaper-inference` | `cheaper-inference-adapters.ts` | key login, catalog, quota |
+| `provider-freeai` | `freeai-adapters.ts` | key login, catalog, `FREEAI_SPEC` and built-in model constants |
 
 The vendor-specific wire laws these adapters implement are listed in [AGENTS.md](../AGENTS.md) §3 with the plugin source
 of each.
@@ -212,7 +214,7 @@ adapter. The composition root passes abstractions, never concrete classes.
 | `ContentEncoderPort`, `ContentDecoderPort` | `ZstdContentEncoder`, `ZstdContentDecoder` | `apps/proxy/src/adapters/outbound/zstd-content-encoder.ts` |
 | `ProviderPort` | `ClaudeSubscriptionProvider`, `AntigravityProvider`, `OpenAIProvider`, `GatewayProvider`, `RelayAgyProvider` | `packages/provider-*/src/adapters/outbound/` |
 | `OAuthClientPort` | `ClaudeOAuthClient`, `GoogleOAuthClient`, `OpenAIOAuthClient`, `OpenRouterOAuthClient` | `packages/provider-*/src/adapters/outbound/` |
-| `ApiKeyLoginPort`, `DeviceLoginClientPort` | gateway key logins, `OpencodeDeviceLogin` | `packages/provider-{gateway,openrouter,opencode,cheaper-inference}/src/adapters/outbound/` |
+| `ApiKeyLoginPort`, `DeviceLoginClientPort` | gateway key logins, `OpencodeDeviceLogin` | `packages/provider-{gateway,openrouter,opencode,cheaper-inference,freeai}/src/adapters/outbound/` |
 | `ModelListCachePort` | the provider model lists, `ModelReferenceList` | `packages/provider-*/src/adapters/outbound/`, `apps/proxy/src/adapters/outbound/model-reference-catalog.ts` |
 | `ModelReferencePort` | `ModelReferenceCatalog` | `apps/proxy/src/adapters/outbound/model-reference-catalog.ts` |
 | `UsageReporterPort` | `AntigravityQuota`, `OpenRouterQuota`, `CheaperQuota` | `packages/provider-*/src/adapters/outbound/` |
@@ -253,6 +255,7 @@ adapter. The composition root passes abstractions, never concrete classes.
 | `https://openrouter.ai/api/v1` | OpenRouter inference and models | `packages/provider-openrouter/src/domain/openrouter.ts` |
 | OpenCode Console (`opencode.ai`) | `opencode` and `opencode-go` inference, device login, key check | `packages/provider-opencode/src/domain/opencode.ts` |
 | Cheaper Inference API origin | `cheaper-inference` inference and models | `packages/provider-cheaper-inference/src/domain/cheaper-inference.ts` |
+| `https://www.freeai.com/api/v1` | `freeai` Chat inference and models | `packages/provider-freeai/src/domain/freeai.ts` |
 | `https://models.opencode.ai/api.json` | the reference model catalog, shared by the OpenCode catalogs and the detailed list | `apps/proxy/src/adapters/outbound/model-reference-catalog.ts` |
 | `@anthropic-ai/sdk` 0.133.0, `@google/genai` 2.28.0, `openai` 7.32.0 | e2e and live clients only, never runtime | `apps/proxy/package.json` `devDependencies` |
 

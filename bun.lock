@@ -44,6 +44,7 @@
         "@accounts-proxy/provider-antigravity": "workspace:*",
         "@accounts-proxy/provider-cheaper-inference": "workspace:*",
         "@accounts-proxy/provider-claude": "workspace:*",
+        "@accounts-proxy/provider-freeai": "workspace:*",
         "@accounts-proxy/provider-gateway": "workspace:*",
         "@accounts-proxy/provider-openai": "workspace:*",
         "@accounts-proxy/provider-opencode": "workspace:*",
@@ -131,6 +132,17 @@
       "version": "0.1.0",
       "dependencies": {
         "@accounts-proxy/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@accounts-proxy/test-support": "workspace:*",
+      },
+    },
+    "packages/provider-freeai": {
+      "name": "@accounts-proxy/provider-freeai",
+      "version": "0.1.0",
+      "dependencies": {
+        "@accounts-proxy/core": "workspace:*",
+        "@accounts-proxy/provider-gateway": "workspace:*",
       },
       "devDependencies": {
         "@accounts-proxy/test-support": "workspace:*",
@@ -238,6 +250,8 @@
     "@accounts-proxy/provider-cheaper-inference": ["@accounts-proxy/provider-cheaper-inference@workspace:packages/provider-cheaper-inference"],
 
     "@accounts-proxy/provider-claude": ["@accounts-proxy/provider-claude@workspace:packages/provider-claude"],
+
+    "@accounts-proxy/provider-freeai": ["@accounts-proxy/provider-freeai@workspace:packages/provider-freeai"],
 
     "@accounts-proxy/provider-gateway": ["@accounts-proxy/provider-gateway@workspace:packages/provider-gateway"],
 

@@ -1,8 +1,8 @@
 // Provider and model identity shared by every layer.
 import type { ModelDetails } from "@accounts-proxy/core/domain/model-details.ts";
 
-export type ProviderId = "claude" | "antigravity" | "openai" | "openrouter" | "opencode" | "opencode-go" | "cheaper-inference" | "relay-agy";
-export const PROVIDER_IDS: readonly ProviderId[] = ["claude", "antigravity", "openai", "openrouter", "opencode", "opencode-go", "cheaper-inference", "relay-agy"];
+export type ProviderId = "claude" | "antigravity" | "openai" | "openrouter" | "opencode" | "opencode-go" | "cheaper-inference" | "relay-agy" | "freeai";
+export const PROVIDER_IDS: readonly ProviderId[] = ["claude", "antigravity", "openai", "openrouter", "opencode", "opencode-go", "cheaper-inference", "relay-agy", "freeai"];
 
 /**
  * Providers signed in with a consumer subscription (plan D4: usable only with `acknowledgeTermsRisk: true`). The others

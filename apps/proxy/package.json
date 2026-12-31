@@ -21,6 +21,7 @@
     "@accounts-proxy/provider-antigravity": "workspace:*",
     "@accounts-proxy/provider-cheaper-inference": "workspace:*",
     "@accounts-proxy/provider-claude": "workspace:*",
+    "@accounts-proxy/provider-freeai": "workspace:*",
     "@accounts-proxy/provider-gateway": "workspace:*",
     "@accounts-proxy/provider-openai": "workspace:*",
     "@accounts-proxy/provider-opencode": "workspace:*",

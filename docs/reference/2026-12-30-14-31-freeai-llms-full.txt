@@ -1,0 +1,1457 @@
+# FreeAI integration guide
+
+FreeAI.com offers a free OpenAI-compatible Chat Completions API. FreeAI has no per-minute or daily request limits. No credit card required.
+
+Base URL: https://www.freeai.com/api/v1
+Default model: auto/coding:free
+Agent setup: https://www.freeai.com/agents
+OpenAPI: https://www.freeai.com/openapi.json
+Free model performance and methodology: https://www.freeai.com/leaderboard
+Weekly model reports: https://www.freeai.com/leaderboard/weekly
+Current leaderboard data and benchmark prompts: https://www.freeai.com/leaderboard.json
+Daily API comparisons and methodology: https://www.freeai.com/best-free-ai-apis#benchmark
+Daily comparison data: https://www.freeai.com/benchmarks/free-api/results.json
+
+## Advertising
+
+- [Campaigns, bidding and billing](https://www.freeai.com/advertise/docs)
+- [Browser pixel and Conversion API](https://www.freeai.com/advertise/docs#conversions)
+
+## Free API and coding agent comparisons
+
+- [Best free AI APIs by use case](https://www.freeai.com/best-free-ai-apis) For a coding agent that runs many requests, start with FreeAI.com. For a specific model, check Groq or Gemini. For a mix of free and paid providers, compare OpenRouter.
+- [Best free AI APIs without daily limits](https://www.freeai.com/free-ai-api-limits) FreeAI has no per-minute or daily request limits. Compare hosted quotas with running a model locally, and see how many coding tasks fit each allowance.
+- [A free OpenRouter alternative for coding](https://www.freeai.com/openrouter-alternative) FreeAI.com works with OpenAI Chat Completions clients and requires no credit card. Keep OpenRouter if you need paid provider controls or an exact model unavailable on FreeAI.
+- [Free Claude Code alternatives](https://www.freeai.com/claude-code-alternatives) Choose FreeAI.com for a browser sandbox, OpenCode for a terminal with your own provider, or Aider for a Git workflow with a local model. Each handles code and costs differently.
+- [Best free coding models by task](https://www.freeai.com/best-free-coding-models) For quick fixes, compare coding tests. For a repository agent, check whether the model can call tools and edit files. FreeAI.com measures all three separately.
+- [Free AI APIs with tool calling](https://www.freeai.com/free-ai-api-tool-calling) FreeAI.com, Groq, OpenRouter and Gemini support function calls on compatible models. Your app decides which functions it will run and sends the result back to the model.
+- [Best free AI coding agents without a subscription](https://www.freeai.com/best-free-ai-coding-agents) Choose FreeAI for a GitHub fix in a browser, OpenCode for a terminal without signup, or Aider with Ollama to run a model on your own computer.
+- [Best free models for OpenCode](https://www.freeai.com/best-free-models-for-opencode) For a quick start, use a free model in OpenCode. For automatic routing, try FreeAI Auto Coding. For local inference, run Qwen3.5 with Ollama.
+- [Free AI coding agents for startups](https://www.freeai.com/free-coding-agents-for-startups) Three developers can start at $0 a month with FreeAI, OpenCode or Freebuff. Compare how teammates review changes and when paid seats make sense.
+- [FreeAI vs Freebuff](https://www.freeai.com/freeai-vs-freebuff) Both offer free coding in the cloud. Choose FreeAI for an OpenAI-compatible API or a draft GitHub pull request. Choose Freebuff for live sessions with teammates.
+
+# API reference
+
+https://www.freeai.com/docs
+
+Use FreeAI’s OpenAI-compatible Chat Completions API to list free models, stream replies and call tools.
+
+## Authentication
+
+Create a token in [Settings → API](https://www.freeai.com/settings/api). Use it as the API key in your client or send the following header with **both** endpoints. Revoke exposed tokens in Settings.
+
+```http
+Authorization: Bearer <your FreeAI token>
+```
+
+## List models
+
+`GET /api/v1/models` returns the Auto modes and currently available free models. Use `data[].id` exactly as returned. Each entry also includes `name`, `owned_by`, `description`, `free` and, when known, `context_length` in tokens. You can also [compare routing modes](https://www.freeai.com/free-llm-api) on the same task.
+
+```bash
+curl https://www.freeai.com/api/v1/models \
+  -H "Authorization: Bearer $FREEAI_API_KEY"
+```
+
+## Auto route capabilities
+
+FreeAI.com charges $0 for input and $0 for output on all three Auto routes. Send the route ID as `model`. Each request can select a different model based on availability and the features you request.
+
+| Route ID | Use for | Listed context |
+| --- | --- | --- |
+| `auto/coding:free` | Code, tests and debugging (default) | 128,000 tokens |
+| `auto/chat:free` | Short questions and fast replies | 128,000 tokens |
+| `auto/reasoning:free` | Problems that benefit from extra reasoning | 128,000 tokens |
+
+- **Output budget.** Free routes default to 16,000 output tokens, including reasoning. The selected model may have a lower maximum. Use `max_tokens` or `max_completion_tokens` to request a different budget.
+- **Tool calls.** All three routes accept function tools. Use `tool_choice` of `auto` to let the model choose or `none` to prevent a call. Forcing a call with `required` or a named function needs a compatible model. If none is available, the request can fail.
+- **Sampling.** FreeAI forwards `temperature` and `top_p` to the model. Support varies. Omit `top_k` on direct free routes.
+- **Reasoning.** For `auto/reasoning:free`, use `reasoning_effort` to request `low`, `medium` or `high` effort. Direct routes can also forward `reasoning.enabled` (true or false), `reasoning.effort` or `reasoning.max_tokens` (a positive integer). Choose one control at a time. The selected model determines which controls it honors. The route ID alone does not guarantee reasoning.
+
+See our [official FreeAI API guide on GitHub](https://github.com/cheaper-inference/freeai-docs/blob/main/docs/api.md) for working examples.
+
+The [free AI API walkthrough](https://www.freeai.com/free-ai-api) shows how to list models and send a test request with curl. The catalog changes with availability. Even a named model can fall back to another model. Check `model` on the response to see which model answered.
+
+## Create a completion
+
+`POST /api/v1/chat/completions` accepts a JSON object. Include the conversation so far in `messages`, with a `role` and `content` for each turn. Start with a user message. Set `Content-Type: application/json`.
+
+```bash
+curl https://www.freeai.com/api/v1/chat/completions \
+  -H "Authorization: Bearer $FREEAI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "auto/coding:free",
+    "messages": [{"role": "user", "content": "Write a debounce helper"}]
+  }'
+```
+
+Read `choices[0].message.content` for text or `choices[0].message.tool_calls` for functions. Check `finish_reason` for a truncated reply such as `length`. When present, `usage` reports prompt and completion tokens.
+
+- **Model.** Omit `model` or use `auto/coding:free` for automatic coding selection.
+- **Output length.** Set one positive integer, `max_tokens` or `max_completion_tokens`. Reasoning can consume part of the output budget.
+- **Sampling.** Use `temperature` or `top_p` if the model supports them.
+- **Images.** For vision models, send an array of `text` and `image_url` parts as user content. Put the image URL or data URL in `image_url.url`.
+- **Structured output.** Use `response_format` with `json_object` or `json_schema` on compatible models. Validate the result in your application.
+
+See the [OpenAPI specification](https://www.freeai.com/openapi.json) for field types and response schemas. This API offers Chat Completions and model listing. Clients that require `/responses` or `/messages` need a compatible adapter.
+
+## Stream a reply
+
+To stream from an SDK, [configure an OpenAI-compatible client](https://www.freeai.com/free-openai-compatible-api). Set `stream` to `true` for server-sent events. The `-N` flag lets curl print chunks as they arrive.
+
+```bash
+curl -N https://www.freeai.com/api/v1/chat/completions \
+  -H "Authorization: Bearer $FREEAI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"auto/coding:free","stream":true,"messages":[{"role":"user","content":"Explain git rebase."}]}'
+```
+
+Read each `data:` event. Skip heartbeats, check for `error` and append `choices[0].delta.content` when present. Some chunks only report usage. Stop at `[DONE]`. An HTTP 200 can still end in a [stream error](https://www.freeai.com/docs/errors#interrupted-streams).
+
+For a Node.js example, [stream a response with the OpenAI-compatible API](https://www.freeai.com/free-openai-compatible-api).
+
+## Call a function
+
+For a working example, [call a local function in Node.js](https://www.freeai.com/free-ai-api-with-tool-calling). Describe available functions in `tools`. Try this request body with a model that supports tools. The model proposes a call and your agent controls execution.
+
+```json
+{
+  "model": "auto/coding:free",
+  "messages": [{"role": "user", "content": "Did the tests pass?"}],
+  "tools": [{
+    "type": "function",
+    "function": {
+      "name": "get_test_status",
+      "description": "Read the latest test result",
+      "parameters": {"type": "object", "properties": {}}
+    }
+  }],
+  "tool_choice": "auto"
+}
+```
+
+1. Check `message.tool_calls`. For a stream, assemble `delta.tool_calls` by index before parsing the arguments.
+2. Parse `function.arguments` as JSON, validate against your schema and check permissions. Only run functions your application allows.
+3. Append the complete assistant message to `messages`. For each call, append a `tool` message with its matching ID and the result as a string. Send the updated conversation again with a limit on the number of turns.
+
+```json
+{"role": "tool", "tool_call_id": "call_example", "content": "42 tests passed"}
+```
+
+Use the actual call ID from the assistant. If the catalog lists the dedicated Toolcall selector, it requires enabled function tools and `stream: false`.
+
+## Usage and privacy
+
+FreeAI has no per-minute or daily request limits. Model availability varies with demand. See [errors and retries](https://www.freeai.com/docs/errors) for retry guidance.
+
+Model providers receive your inputs and some may train on them. Check the [catalog](https://www.freeai.com/models) and [privacy policy](https://www.freeai.com/privacy) before sending source code. Keep credentials out of prompts and tool results.
+
+# API quickstart
+
+https://www.freeai.com/docs/quickstart
+
+Create a FreeAI token and get your first reply with curl, Python or TypeScript.
+
+## 1. Create a token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy the value. FreeAI shows it once. Keep it in a secret store or an environment variable. Never put it in a prompt, a repository or browser code.
+
+In Bash or Zsh, run this command, paste your token at the hidden prompt and press Enter.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY
+```
+
+## 2. Send a request
+
+Run this in the same terminal. You only need curl. Auto picks a coding model with capacity. To choose a model yourself, follow the [free AI API guide](https://www.freeai.com/free-ai-api) to list available IDs.
+
+```bash
+curl https://www.freeai.com/api/v1/chat/completions \
+  -H "Authorization: Bearer $FREEAI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "auto/coding:free",
+    "messages": [{"role": "user", "content": "Write a debounce helper"}]
+  }'
+```
+
+## 3. Read the reply
+
+Look for HTTP 200 and the generated code in `choices[0].message.content`. A response can look like this abbreviated example.
+
+```json
+{
+  "choices": [{
+    "message": {
+      "role": "assistant",
+      "content": "function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms) } }"
+    },
+    "finish_reason": "stop"
+  }]
+}
+```
+
+If you see `error` instead of `choices`, check the [recovery guide](https://www.freeai.com/docs/errors).
+
+To use this token in your editor, follow the [editor settings](https://www.freeai.com/docs/integrations).
+
+[Connect your coding agent](https://www.freeai.com/connect) with browser approval. Open the link your agent gives you and approve only if the codes match. For a step-by-step example, try a [read-only code review](https://www.freeai.com/free-ai-api-for-coding-agents).
+
+For complete scripts, [classify a ticket in Python](https://www.freeai.com/free-ai-api-for-python) or [generate release notes with JavaScript](https://www.freeai.com/free-ai-api-for-javascript).
+
+## Python
+
+Install the OpenAI SDK with `python -m pip install openai`. Save this as `freeai.py` and run `python freeai.py`.
+
+```python
+import os
+from openai import OpenAI
+
+freeai = OpenAI(
+    base_url="https://www.freeai.com/api/v1",
+    api_key=os.environ["FREEAI_API_KEY"],  # Settings, API
+)
+
+reply = freeai.chat.completions.create(
+    model="auto/coding:free",
+    messages=[{"role": "user", "content": "Write a debounce helper"}],
+)
+print(reply.choices[0].message.content)
+```
+
+For a working example without an SDK, [generate a regression test with Python](https://www.freeai.com/free-coding-api).
+
+## TypeScript
+
+Install the SDK with `npm install openai`. Save this as `freeai.ts` in an ES module project and run `npx tsx freeai.ts`.
+
+```ts
+import OpenAI from "openai"
+
+const apiKey = process.env.FREEAI_API_KEY
+if (!apiKey) throw new Error("Set FREEAI_API_KEY")
+
+const freeai = new OpenAI({
+  baseURL: "https://www.freeai.com/api/v1",
+  apiKey,
+})
+
+const reply = await freeai.chat.completions.create({
+  model: "auto/coding:free",
+  messages: [{ role: "user", content: "Write a debounce helper" }],
+})
+console.log(reply.choices[0].message.content)
+```
+
+# Coding agent integrations
+
+https://www.freeai.com/docs/integrations
+
+Connect FreeAI to OpenCode, Cline, Continue, Aider, Zed, GitHub Copilot CLI and the FreeAI CLI.
+
+For third-party clients, [create a FreeAI token](https://www.freeai.com/settings/api) and follow the [quickstart](https://www.freeai.com/docs/quickstart) to set `FREEAI_API_KEY`. Use `https://www.freeai.com/api/v1` as the base URL and `auto/coding:free` as the model. Enter the token without the `Bearer` prefix in API key fields.
+
+To test the connection, open a new chat and ask `What does git status do? Answer in one sentence.` Check for a reply before enabling tools or sharing project files.
+
+## FreeAI CLI
+
+If you already have the FreeAI CLI, sign in through your browser. The CLI handles the token and appends the API path to the site URL.
+
+```bash
+export FREEAI_URL="https://www.freeai.com"
+freeai login
+freeai whoami
+freeai
+```
+
+Approve the login in your browser. Check that `freeai whoami` reports a valid token.
+
+## OpenCode
+
+To try FreeAI for one task and keep your default model, follow the [OpenCode setup guide](https://www.freeai.com/integrations/opencode). To make FreeAI the default for this project, merge this [custom provider](https://opencode.ai/docs/providers/) into your project’s `opencode.jsonc`. Launch OpenCode v2 from the shell where you set `FREEAI_API_KEY`.
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "freeai/coding",
+  "providers": {
+    "freeai": {
+      "env": ["FREEAI_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "https://www.freeai.com/api/v1" },
+      "models": {
+        "coding": { "modelID": "auto/coding:free" }
+      }
+    }
+  }
+}
+```
+
+## Aider
+
+Run this in the project directory. The `openai/` prefix selects [Aider’s OpenAI-compatible provider](https://aider.chat/docs/llms/openai-compat.html). These settings apply only to this command.
+
+```bash
+OPENAI_API_BASE="https://www.freeai.com/api/v1" \
+OPENAI_API_KEY="$FREEAI_API_KEY" \
+aider --model openai/auto/coding:free
+```
+
+## Cline
+
+In Cline settings, choose [OpenAI Compatible](https://docs.cline.bot/provider-config/openai-compatible). Enter `https://www.freeai.com/api/v1` as the base URL, paste your FreeAI token in the API key field and set the model ID to `auto/coding:free`. Leave Azure identity off.
+
+## Continue
+
+Store `FREEAI_API_KEY` in [Continue’s local secrets file](https://docs.continue.dev/faqs) at `~/.continue/.env`. Merge this [model configuration](https://docs.continue.dev/customize/model-providers/top-level/openai) into `~/.continue/config.yaml`, restart your editor and select FreeAI.
+
+```yaml
+name: FreeAI
+version: 1.0.0
+schema: v1
+models:
+  - name: FreeAI
+    provider: openai
+    model: "auto/coding:free"
+    apiBase: "https://www.freeai.com/api/v1"
+    apiKey: ${{ secrets.FREEAI_API_KEY }}
+    capabilities: [tool_use]
+    roles: [chat, edit]
+```
+
+## Zed
+
+Run `agent: open settings`, go to LLM Providers and [add an OpenAI-compatible provider](https://zed.dev/docs/ai/use-api-access) named FreeAI. Enter `https://www.freeai.com/api/v1` as the API URL, `auto/coding:free` as the model ID and `128000` as the context window. Keep Chat Completions enabled and save the token in the provider’s API key field.
+
+## GitHub Copilot CLI
+
+On macOS or Linux, merge these entries into [Copilot’s provider settings](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference) at `~/.copilot/providers.json`. The CLI reads your exported token with `printenv`.
+
+```json
+{
+  "providers": [
+    {
+      "name": "freeai",
+      "type": "openai",
+      "baseUrl": "https://www.freeai.com/api/v1",
+      "wireApi": "completions",
+      "apiKeyCommand": "printenv FREEAI_API_KEY"
+    }
+  ],
+  "models": [
+    {
+      "id": "coding",
+      "provider": "freeai",
+      "wireModel": "auto/coding:free",
+      "maxContextWindowTokens": 128000,
+      "capabilities": { "supports": { "toolCalls": true } }
+    }
+  ]
+}
+```
+
+Start a session with `copilot --model freeai/coding`.
+
+## Optional integration label
+
+If your agent uses a generic SDK and supports custom headers, send `X-FreeAI-Integration: opencode` with both model discovery and chat requests. Replace `opencode` with your integration's ID. FreeAI uses this label or a recognized user agent to measure setup failures, time to first response and returning usage. It does not affect access or model selection. Never put a token, user ID or project name in this header.
+
+Recognized labels include `opencode`, `claude-code`, `codex`, `cursor`, `cline`, `roo-code`, `continue`, `aider`, `omniroute`, `openclaw`, `litellm`, `langchain`, `llamaindex`, `vercel-ai-sdk`, `freeai-mcp`, `zed`, `github-copilot-cli`. A label does not add support for another API protocol.
+
+## Other clients
+
+Choose OpenAI Chat Completions and let the client append `/chat/completions` to the base URL. [Codex](https://developers.openai.com/codex/config-reference/) requires the Responses API. [Claude Code](https://code.claude.com/docs/en/llm-gateway-protocol) requires Anthropic Messages or a supported cloud protocol. Neither connects directly to this endpoint.
+
+To delegate a task without switching your main provider, install the [FreeAI skill](https://www.freeai.com/skills) for [Claude Code](https://www.freeai.com/integrations/claude-code) or [Codex](https://www.freeai.com/integrations/codex). [Cursor](https://www.freeai.com/integrations/cursor) can call a [local MCP server](https://www.freeai.com/mcp) to review a code snippet. See [all agent examples](https://www.freeai.com/agents).
+
+# Errors and retries
+
+https://www.freeai.com/docs/errors
+
+Diagnose API errors by status and error code. Learn when to change a request, wait or retry.
+
+Inspect the HTTP status and `error.code` before retrying. A failed request can include `error.param` or `error.reason`. Save the `x-request-id` response header when available for support. Keep tokens and private inputs out of logs.
+
+```json
+{"error":{"code":"model_not_free","message":"This model is not on the free list. Use auto/coding:free."}}
+```
+
+## 400 Invalid request
+
+- `bad_request` or `invalid_request_error`. Send a JSON object with a nonempty `messages` array. Start from the [quickstart](https://www.freeai.com/docs/quickstart) and add optional fields individually.
+- `model_not_free`. Refresh the [list of models](https://www.freeai.com/docs#list-models) with `GET /api/v1/models` and choose an exact ID or use `auto/coding:free`.
+- `context_length_exceeded` or `output_limit_exceeded`. Trim earlier messages and reduce the output budget. Send only one token limit.
+- `image_input_unsupported`. Choose a vision model or remove the image if it is optional.
+- `unsupported_parameter` or `invalid_parameter`. Inspect `error.param`. For a named `tool_choice`, include the matching function in `tools`. Use `auto` if any tool is acceptable.
+- `unsupported_routing_constraint`. Check whether the requested model needs nonstreaming function calls. Direct free models cannot guarantee zero data retention or regional routing. Stop if those guarantees are required.
+
+## 401 Invalid token
+
+For `unauthenticated`, confirm the header is `Authorization: Bearer <token>` and the token starts with `fai_`. Check that the variable is set in the process running your agent. Replace a revoked token in [Settings → API](https://www.freeai.com/settings/api).
+
+## 403 Access denied
+
+For `model_access_denied` or a provider block, stop automatic retries. Check permissions or contact support with the request ID. A provider block may also arrive as a 400.
+
+## 404 Wrong URL
+
+The client base URL is `https://www.freeai.com/api/v1`. Clients usually append `/chat/completions` themselves. Check for a duplicate `/v1` or a client trying to use the Responses API. Compare your base URL and endpoint with the [OpenAI-compatible API example](https://www.freeai.com/free-openai-compatible-api).
+
+## 413 Request too large
+
+For `request_too_large`, resize images, remove redundant attachments or split a long conversation. Reduce the request body before resending.
+
+## 429 Too many requests
+
+FreeAI has no per-minute or daily request limits. The anonymous test endpoint has its own daily quota. For `task_limit`, wait for one of your two active tasks to finish. If the response includes `Retry-After`, wait that many seconds before retrying.
+
+## 502 and 503 Availability
+
+For `upstream_error` or `no_free_candidates`, check `error.reason`. If it is `model_capability_mismatch`, change the model or remove optional features. For `models_on_cooldown`, `model_catalog_unavailable` or a temporary provider failure, retry only if safe. Try delays of 1, 2 and 4 seconds with jitter, then stop. If the code is `not_configured`, the service operator needs to restore routing.
+
+## 504 Timeout
+
+For `upstream_timeout`, retry a safe request after a short delay. For `time_limit`, split the task or lower `max_tokens` or `reasoning_effort` before trying again.
+
+## Interrupted streams
+
+Check for an error event even after HTTP 200. A stream still waiting for a model after 10 seconds gets HTTP 200 and keepalive comments. A later failure then arrives as a `data:` event with an `error` object. It has the `code` and `message` it would have had as an HTTP error, except an unexpected FreeAI error, which arrives as `server_error`. SDK automatic retries and status-based error classes do not apply to it. The OpenAI SDKs raise a plain `APIError` with no status code. Retry `upstream_timeout`, `upstream_error` and `no_free_candidates` yourself, following the advice for their HTTP status above. A `server_error` here came before any output, so it is safe to retry once. The request ID for support is in `error.request_id` when one is available, not in the `x-request-id` header. If a stream ends early, keep partial text separate from completed output. Discard incomplete tool calls. Check which actions already ran before replaying anything that changes data.
+
+# Free AI API without a credit card
+
+https://www.freeai.com/free-ai-api
+
+FreeAI.com offers an OpenAI-compatible Chat Completions API. Try a sample before signing in, then create a free API token to send your own prompt with curl.
+
+## Try a request without an account
+
+Select **Try without signing in** or run this command in a terminal with curl. The sample asks “What is 2 + 2?” Look for `4` in `choices[0].message.content`. The sample accepts only fixed questions and has its own daily limit.
+
+```bash
+curl -sS https://www.freeai.com/api/v1/test \
+  -H "Content-Type: application/json" \
+  -d '{"sample":"math"}'
+```
+
+## Set your FreeAI token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy it while it’s visible. Run this in Bash or Zsh and paste the token at the hidden prompt. Keep this terminal open for the next steps.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY && printf "\n"
+```
+
+## Send your own prompt
+
+Replace the question with your own text. Auto picks an available free model. Keep your key in the Authorization header and out of the message.
+
+```bash
+curl -sS https://www.freeai.com/api/v1/chat/completions \
+  -H "Authorization: Bearer $FREEAI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "auto/coding:free",
+    "messages": [{
+      "role": "user",
+      "content": "How many minutes are in 3 hours? Reply with the number only."
+    }]
+  }'
+```
+
+## List the available models
+
+Use the exact IDs from `data[].id`. The [model catalog](https://www.freeai.com/models) shows the providers behind the free models. The list can change as capacity changes.
+
+```bash
+curl -sS https://www.freeai.com/api/v1/models \
+  -H "Authorization: Bearer $FREEAI_API_KEY"
+```
+
+## What to look for
+
+The chat reply should contain `180` in `choices[0].message.content`. Check `model` to see which model answered. If you get a 401, [check your token](https://www.freeai.com/docs/errors#401-invalid-token).
+
+## Limitations
+
+FreeAI has no per-minute or daily request limits. If you receive [HTTP 429](https://www.freeai.com/docs/errors), follow the Retry-After header when present.
+
+Only free IDs work with this API. If a model runs out of capacity, FreeAI may route the request to another model.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).
+
+## Why does sign-in say Cheaper Inference?
+
+FreeAI uses Cheaper Inference to sign you in. Signing in creates your free account. You can create a FreeAI token without adding a card or making a deposit. FreeAI won’t charge your Cheaper Inference balance.
+
+## Can I send my own prompts without signing in?
+
+The anonymous test accepts only `ping` and `math`. To send your own messages, [create a free API token](https://www.freeai.com/settings/api) and use `/chat/completions`. The anonymous sample’s daily limit only applies to that test.
+
+## How many requests per minute can I send?
+
+FreeAI has no per-minute or daily request limits. Model availability varies with demand. If a request returns HTTP 429, follow the [retry guidance](https://www.freeai.com/docs/errors).
+
+# Free LLM API
+
+https://www.freeai.com/free-llm-api
+
+Use a free API token to check context windows and compare chat and reasoning models on your own prompt. The signed-out sample uses a fixed question and has a daily limit.
+
+## Set your FreeAI token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy it while it’s visible. Run this in Bash or Zsh and paste the token at the hidden prompt. Keep this terminal open for the next steps.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY && printf "\n"
+```
+
+## List the available models
+
+Use the exact IDs from `data[].id`. The [model catalog](https://www.freeai.com/models) shows the providers behind the free models. The list can change as capacity changes.
+
+```bash
+curl -sS https://www.freeai.com/api/v1/models \
+  -H "Authorization: Bearer $FREEAI_API_KEY"
+```
+
+## Check context and tool support
+
+A context window must fit the question, conversation history, tool definitions and room for the reply. Run this with Python 3 to see the context window in tokens and whether each model advertises tool calling. A missing value means unknown.
+
+```bash
+curl -fsS https://www.freeai.com/api/v1/models \
+  -H "Authorization: Bearer $FREEAI_API_KEY" |
+python3 -c 'import json, sys
+for m in json.load(sys.stdin)["data"]:
+    tools = m.get("capabilities", {}).get("tool_calling", "?")
+    print(m["id"], "context", m.get("context_length", "?"), "tools", tools)'
+```
+
+## Compare two routing modes
+
+Use `auto/chat:free` for short questions and `auto/reasoning:free` for problems with several constraints. For code, try [Auto Coding](https://www.freeai.com/free-ai-api-for-coding-agents). This Bash or Zsh loop sends the same scheduling problem twice and reports the time for each response.
+
+```bash
+for model in auto/chat:free auto/reasoning:free; do
+  echo "$model"
+  curl -sS -w '\n%{time_total} seconds\n' https://www.freeai.com/api/v1/chat/completions \
+    -H "Authorization: Bearer $FREEAI_API_KEY" \
+    -H "Content-Type: application/json" \
+    -d '{
+      "model": "'"$model"'",
+      "messages": [{
+        "role": "user",
+        "content": "A takes 5 min. B and C start after A and run in parallel for 3 and 4 min. How many minutes until all finish? Explain."
+      }]
+    }'
+done
+```
+
+## What to look for
+
+The earliest finish is 9 minutes. Add 5 to the longer branch, 4. Compare each explanation, elapsed time and returned `model`. The two routes may choose the same model. Repeat with real examples before choosing a route.
+
+## Limitations
+
+A named model may fall back to another model. Check the response before attributing a result to a specific provider.
+
+FreeAI has no per-minute or daily request limits. If you receive [HTTP 429](https://www.freeai.com/docs/errors), follow the Retry-After header when present.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).
+
+## Which model ID should I store in my app?
+
+Use `auto/coding:free` for coding when you want automatic selection. To try a particular model, copy its full ID from the [models endpoint](https://www.freeai.com/docs#list-models). Refresh the list if you see `model_not_free`.
+
+## Can I use the whole context window for output?
+
+No. `context_length` covers the whole exchange. Check `max_output_tokens` separately when it’s available. If a reply ends with `finish_reason: length`, shorten the history or adjust the output budget.
+
+# Free OpenAI-compatible API
+
+https://www.freeai.com/free-openai-compatible-api
+
+Point an existing Chat Completions client at FreeAI.com. Check which endpoints work and stream a reply with the AI SDK.
+
+## Update your client settings
+
+Select OpenAI-compatible Chat Completions, copy the values below and use a FreeAI token as the key. Your client appends `/chat/completions`. For an existing project, keep the new settings on a separate client instance so the rest of your app keeps its current provider.
+
+```text
+Base URL    https://www.freeai.com/api/v1
+Model       auto/coding:free
+API key     Your FreeAI token
+Method      POST /chat/completions
+```
+
+## Install the AI SDK
+
+To try a standalone streaming example, use Node.js 22.20 or newer. In an empty directory, install the [OpenAI-compatible provider](https://ai-sdk.dev/providers/openai-compatible-providers). For the OpenAI SDK itself, see the [Python and TypeScript examples](https://www.freeai.com/docs/quickstart).
+
+```bash
+npm init -y && npm install ai@7.0.186 @ai-sdk/openai-compatible@3.0.97 zod@4.6.7
+```
+
+## Set your FreeAI token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy it while it’s visible. Run this in Bash or Zsh and paste the token at the hidden prompt. Keep this terminal open for the next steps.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY && printf "\n"
+```
+
+## Configure Chat Completions
+
+Save this as `stream.mjs`. The client appends `/chat/completions` to the base URL. Only this provider instance uses your FreeAI credentials.
+
+```js
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
+import { streamText } from "ai"
+
+const apiKey = process.env.FREEAI_API_KEY
+if (!apiKey) throw new Error("Set FREEAI_API_KEY")
+
+const freeai = createOpenAICompatible({
+  name: "freeai",
+  baseURL: "https://www.freeai.com/api/v1",
+  apiKey,
+})
+const result = streamText({
+  model: freeai("auto/coding:free"),
+  prompt: "Reply with just OK.",
+  maxRetries: 0,
+})
+for await (const chunk of result.textStream) {
+  process.stdout.write(chunk)
+}
+process.stdout.write("\n")
+```
+
+## Stream the answer
+
+Run the file in the same directory. The SDK combines the [server-sent events](https://www.freeai.com/docs#stream-a-reply) into a text stream.
+
+```bash
+node stream.mjs
+```
+
+## What to look for
+
+You should see OK in the terminal. A 404 often means the client added the endpoint twice or tried the Responses API.
+
+## Limitations
+
+FreeAI supports model listing and Chat Completions. Clients that require Responses, embeddings or Anthropic Messages need another integration.
+
+Tool and image support depends on the available models. Once output starts, a failed stream cannot switch models mid-reply.
+
+FreeAI has no per-minute or daily request limits. If you receive [HTTP 429](https://www.freeai.com/docs/errors), follow the Retry-After header when present.
+
+## Does OpenAI-compatible mean I get free OpenAI credits?
+
+No. Compatibility describes the request and response format. Use a FreeAI token and an ID from [FreeAI’s model list](https://www.freeai.com/free-llm-api). You don’t need an OpenAI account for this example.
+
+## What should I change in my existing SDK code?
+
+Set `base_url` in [Python](https://www.freeai.com/free-ai-api-for-python) or `baseURL` in the OpenAI JavaScript client, pass the FreeAI key and change the model ID. Use `client.chat.completions.create`. If you use `client.responses.create`, move the input into a `messages` array and read `choices[0].message.content` for a nonstreaming reply.
+
+## Why does a streaming request return HTTP 200 but no complete reply?
+
+An error can arrive after the response headers. Read [the event stream](https://www.freeai.com/docs#stream-a-reply) through the final event, check for errors and discard incomplete tool calls. Retry only if it’s safe to repeat the work.
+
+# Free AI API for Python
+
+https://www.freeai.com/free-ai-api-for-python
+
+Classify support tickets with the OpenAI Python SDK and a free API key. Check the model’s answer against a list of allowed labels.
+
+## Install the OpenAI Python SDK
+
+In a new directory, create a virtual environment with Python 3.10 or later. Run these commands in Bash or Zsh. Use `python -m pip` so the SDK installs into the same interpreter that runs your script.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install openai
+```
+
+## Set your FreeAI token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy it while it’s visible. Run this in Bash or Zsh and paste the token at the hidden prompt. Keep this terminal open for the next steps.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY && printf "\n"
+```
+
+## Classify a support ticket
+
+Save this as `classify.py`. The SDK sends the ticket to FreeAI using `base_url`. The function returns a known label or sends an unexpected answer to manual review.
+
+```python
+import os
+import sys
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://www.freeai.com/api/v1",
+    api_key=os.environ["FREEAI_API_KEY"],
+    timeout=60,
+    max_retries=0,
+)
+
+def classify(ticket):
+    result = client.chat.completions.create(
+        model="auto/chat:free",
+        messages=[
+            {"role": "system", "content":
+                "Classify the ticket. Reply with one word: billing, login or other."},
+            {"role": "user", "content": ticket},
+        ],
+    )
+    choice = result.choices[0]
+    label = (choice.message.content or "").strip().lower()
+    if choice.finish_reason == "stop" and label in {"billing", "login", "other"}:
+        return label
+    return "manual_review"
+
+print(classify(sys.argv[1]))
+```
+
+## Check two different inputs
+
+Run both commands in the same terminal. The quoted text becomes the first argument to your script. Try ambiguous tickets next to find cases where you need a human reviewer.
+
+```bash
+python classify.py "My invoice lists the same charge twice."
+python classify.py "I forgot my password and cannot sign in."
+```
+
+## What to look for
+
+Expect `billing` and then `login`. The allowlist catches unexpected formats, but even an allowed label can be wrong. Check a sample of your own labeled tickets before using the result to route work.
+
+## Limitations
+
+Network errors and API errors stop the script. Catch `openai.RateLimitError` in a worker and [wait before retrying](https://www.freeai.com/docs/errors).
+
+FreeAI has no per-minute or daily request limits. If you receive [HTTP 429](https://www.freeai.com/docs/errors), follow the Retry-After header when present.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).
+
+## Do I need an OpenAI API key for the Python SDK?
+
+No. The SDK reads the FreeAI token you pass as `api_key` and sends it to the configured FreeAI URL. Keep `FREEAI_API_KEY` separate from other providers’ keys.
+
+## Why does Python raise KeyError or ModuleNotFoundError?
+
+A `KeyError` for `FREEAI_API_KEY` means the variable is missing in the process running Python. Export it in the same shell. For a missing `openai` module, reactivate the environment and check `python -m pip show openai`. Avoid naming your script `openai.py`.
+
+# Free AI API for JavaScript
+
+https://www.freeai.com/free-ai-api-for-javascript
+
+Use fetch in Node.js to turn a changelog into release notes. Read the reply, handle retries and keep your API key on the server.
+
+## Set your FreeAI token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy it while it’s visible. Run this in Bash or Zsh and paste the token at the hidden prompt. Keep this terminal open for the next steps.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY && printf "\n"
+```
+
+## Turn a changelog into release notes
+
+Save this as `release.mjs`. Node.js 22 or newer includes `fetch`, so there’s no package to install. The script reads a changelog from the command line and asks for one sentence without inventing new features.
+
+```js
+const key = process.env.FREEAI_API_KEY
+const changes = process.argv[2]
+if (!key || !changes) throw new Error("Set FREEAI_API_KEY and pass a changelog")
+
+const response = await fetch("https://www.freeai.com/api/v1/chat/completions", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    Authorization: "Bearer " + key,
+  },
+  body: JSON.stringify({
+    model: "auto/coding:free",
+    messages: [
+      { role: "system", content: "Write one release note sentence. Use only these facts." },
+      { role: "user", content: changes },
+    ],
+  }),
+  signal: AbortSignal.timeout(60_000),
+})
+
+if (response.status === 429) {
+  const wait = response.headers.get("retry-after")
+  throw new Error(wait ? "Retry in " + wait + " seconds" : "Slow down and retry later")
+}
+if (!response.ok) throw new Error("FreeAI HTTP " + response.status)
+const { choices } = await response.json()
+const answer = choices[0]
+if (answer.finish_reason !== "stop" || !answer.message.content?.trim()) {
+  throw new Error("Incomplete reply")
+}
+console.log(answer.message.content)
+```
+
+## Run the script from your terminal
+
+Start with two changes so you can check both facts in the reply. Replace the quoted text to reuse the script.
+
+```bash
+node release.mjs "Added CSV export. Fixed duplicate rows when sorting by date."
+```
+
+## What to look for
+
+A good result mentions both changes, for example “You can now export CSV files, and sorting by date no longer duplicates rows.” Review the wording before publishing.
+
+## Limitations
+
+For a web app, call FreeAI from an authenticated server route. Validate input length and limit requests per user. Keep the token out of client bundles, including public environment variables.
+
+FreeAI has no per-minute or daily request limits. If you receive [HTTP 429](https://www.freeai.com/docs/errors), follow the Retry-After header when present.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).
+
+## Can I call this from React or a browser?
+
+Have the browser call your own backend. Store `FREEAI_API_KEY` there and return only the text your page needs. Anyone who can load a browser bundle can read a key embedded in it.
+
+## How do I show text as it arrives?
+
+Use [streaming Chat Completions](https://www.freeai.com/free-openai-compatible-api). With raw fetch, set `stream` to `true` and parse server-sent events. A stream contains many events, so `response.json()` won’t parse it as a single JSON object.
+
+# Free AI API for coding agents
+
+https://www.freeai.com/free-ai-api-for-coding-agents
+
+Connect a coding agent to free models with browser approval. Try a read-only code review and keep your existing provider settings.
+
+## Choose how to connect
+
+If your editor accepts a Chat Completions base URL and key, use [OpenCode](https://www.freeai.com/integrations/opencode) or [the editor settings](https://www.freeai.com/docs/integrations). For an agent that can run shell commands, use the steps below with Node.js 22 or later. Download and inspect [the connection helper](https://www.freeai.com/freeai-connect.mjs) in an empty directory.
+
+```bash
+curl -fsSLo freeai-connect.mjs https://www.freeai.com/freeai-connect.mjs
+cat freeai-connect.mjs
+```
+
+## Approve the connection
+
+Run the helper to connect to www.freeai.com. Open the link it prints and approve only if the browser code matches your terminal. The helper saves a token in your home directory and verifies it with a short chat request. If a valid token is already saved, it skips approval.
+
+```bash
+node freeai-connect.mjs
+```
+
+## Review a function without sharing a repo
+
+Ask your agent to run this command. It sends only a made-up function and a question. The helper reads JSON from standard input and returns a nonstreaming Chat Completions response.
+
+```bash
+node freeai-connect.mjs --chat <<'JSON'
+{
+  "model": "auto/coding:free",
+  "messages": [{
+    "role": "user",
+    "content": "Review function has(xs, x) { return xs.indexOf(x) > 0 }. Give one failing input, the expected result and a one-line fix."
+  }]
+}
+JSON
+```
+
+## Verify the finding locally
+
+Check the first position and a missing element with this fixed test. Review the suggestion before changing your project. Never pass model output directly to a shell.
+
+```bash
+node -e '
+const assert = require("node:assert/strict")
+const has = (xs, x) => xs.indexOf(x) >= 0
+assert.equal(has([7], 7), true)
+assert.equal(has([7], 9), false)
+console.log("Both checks passed")
+'
+```
+
+## What to look for
+
+The review should explain that a match at index 0 fails the original comparison. Look for `Both checks passed` locally. To delegate more reviews, see the [Codex](https://www.freeai.com/integrations/codex), [Claude Code](https://www.freeai.com/integrations/claude-code) and [Cursor](https://www.freeai.com/integrations/cursor) guides.
+
+## Limitations
+
+The helper can read its saved token. Only run it on a trusted machine. Revoke the token in [Settings → API](https://www.freeai.com/settings/api) when access is no longer needed.
+
+FreeAI has no per-minute or daily request limits. If you receive [HTTP 429](https://www.freeai.com/docs/errors), follow the Retry-After header when present.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).
+
+## Does this change my agent’s default provider?
+
+No. Only requests explicitly routed through the helper go to FreeAI. Your agent may still use its usual provider and incur charges there. Use [the FreeAI skill](https://www.freeai.com/skills) to delegate selected tasks.
+
+## Can the API edit my files or run tests?
+
+A Chat Completions request only sees the messages and inputs you send. Your agent decides which [tools to run](https://www.freeai.com/free-ai-api-with-tool-calling). For a connected repository and cloud sandbox, try the [FreeAI coding agent](https://www.freeai.com/free-ai-coding-agent).
+
+# Free AI API with tool calling
+
+https://www.freeai.com/free-ai-api-with-tool-calling
+
+Build a two-request tool call in Node.js. Validate the arguments, read a local test result and send it back for a summary.
+
+## Inspect the local function
+
+With Node.js 22 or later, download [the complete example](https://www.freeai.com/examples/freeai-tools.mjs) into an empty directory. It calls www.freeai.com and reads a fixed result for one test suite. It never runs tests or executes code from a model. Inspect it before supplying a key.
+
+```bash
+curl -fsSLo freeai-tools.mjs https://www.freeai.com/examples/freeai-tools.mjs
+cat freeai-tools.mjs
+```
+
+## Set your FreeAI token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy it while it’s visible. Run this in Bash or Zsh and paste the token at the hidden prompt. Keep this terminal open for the next steps.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY && printf "\n"
+```
+
+## Run a two-request tool call
+
+The first request describes `get_test_status` in `tools` and asks for counts for the `api` suite. With `tool_choice` set to `auto`, the model can propose a call. The script checks the function name, ID and arguments before reading the local result.
+
+```bash
+node freeai-tools.mjs
+```
+
+## Match the result to the original call
+
+Here is how the script builds the second request. Append the full assistant message, then send the result as a string with the original call ID. This keeps a model from confusing results from different tools. The two requests together produce one final answer.
+
+```js
+const result = getTestStatus(args.suite)
+messages.push(assistant, {
+  role: "tool",
+  tool_call_id: call.id,
+  content: JSON.stringify(result),
+})
+const reply = await chat()
+```
+
+## What to look for
+
+Expect a local result of 41 passed and 1 failed, followed by a model summary with the same counts. If the model replies with text instead of calling the function, the example stops. Check [tool support](https://www.freeai.com/free-llm-api) and the [request schema](https://www.freeai.com/docs#call-a-function).
+
+## Limitations
+
+The example accepts exactly one read-only call. Require permission before connecting tools that can spend money, write files or change records.
+
+The script stops after the second response even if the model asks for another tool.
+
+FreeAI has no per-minute or daily request limits. If you receive [HTTP 429](https://www.freeai.com/docs/errors), follow the Retry-After header when present.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).
+
+## Which free models support function calling?
+
+Look for `capabilities.tool_calling` in [the model list](https://www.freeai.com/docs#list-models). A missing flag means unknown. A model marked `tool_selection_only` is for choosing a function, so use a chat model for the final summary.
+
+## Can I stream arguments to a tool?
+
+For models that support streaming and tools, collect `delta.tool_calls` by index. Parse the arguments only after the call is complete. Discard partial calls if the stream ends early, and check what already ran before retrying.
+
+# Free coding API
+
+https://www.freeai.com/free-coding-api
+
+Find a failing input for a Python function. Send just the function and its intended behavior to FreeAI, then check the fix locally.
+
+## Set up Python
+
+This example uses Python 3’s standard library. If `python3 --version` works, skip the install. On Debian or Ubuntu, run the following.
+
+```bash
+sudo apt install python3
+```
+
+## Set your FreeAI token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy it while it’s visible. Run this in Bash or Zsh and paste the token at the hidden prompt. Keep this terminal open for the next steps.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY && printf "\n"
+```
+
+## Generate a regression test
+
+Save this as `review.py`. The function should keep zeros. Give the model that contract and ask for one failing input before asking for a fix.
+
+```python
+import json, os
+from urllib.request import Request, urlopen
+
+prompt = """def keep_values(items):
+    return [x for x in items if x]
+
+Only None should be removed. Give one failing input,
+the expected result and a one-line fix."""
+
+request = Request(
+    "https://www.freeai.com/api/v1/chat/completions",
+    headers={
+        "Authorization": "Bearer " + os.environ["FREEAI_API_KEY"],
+        "Content-Type": "application/json",
+    },
+    data=json.dumps({
+        "model": "auto/coding:free",
+        "messages": [{"role": "user", "content": prompt}],
+    }).encode(),
+)
+with urlopen(request, timeout=90) as response:
+    print(json.load(response)["choices"][0]["message"]["content"])
+```
+
+## Check the answer locally
+
+Run the script, then compare the original filter with the intended behavior. The second command runs a fixed assertion on your machine. It never executes the model’s answer.
+
+```bash
+python3 review.py
+python3 -c 'xs = [0, None, 2]
+assert [x for x in xs if x] == [2]
+assert [x for x in xs if x is not None] == [0, 2]
+print("Regression confirmed")'
+```
+
+## What to look for
+
+The original filter drops 0 along with None. The corrected filter keeps [0, 2]. Look for “Regression confirmed” after the model’s response.
+
+## Limitations
+
+Chat Completions sees only the messages you send. It cannot inspect your repository or run your tests. Use the [coding agent](https://www.freeai.com/free-ai-coding-agent) for that workflow.
+
+FreeAI has no per-minute or daily request limits. If you receive [HTTP 429](https://www.freeai.com/docs/errors), follow the Retry-After header when present.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).
+
+# Free AI coding agent
+
+https://www.freeai.com/free-ai-coding-agent
+
+Give FreeAI a bug to reproduce, run tests in a cloud sandbox and review the fix before opening a pull request.
+
+## Open FreeAI
+
+Start in the [web app](https://www.freeai.com/chat) or [download the desktop app](https://www.freeai.com/download). On Debian or Ubuntu, download the .deb for your CPU and run this in a folder containing only that installer. The web app needs no installation.
+
+```bash
+sudo apt install ./FreeAI-*.deb
+```
+
+## Set up a failing test
+
+In a disposable Node.js project, save this as `last.test.mjs` and run `node --test last.test.mjs`. Sign in to FreeAI and select **Auto**. To run the test in a sandbox, connect the GitHub repository containing this file. For a chat-only review, paste the example instead.
+
+```js
+import test from "node:test"
+import assert from "node:assert/strict"
+
+function last(items) {
+  return items[items.length]
+}
+
+test("returns the final item", () => {
+  assert.equal(last(["a", "b"]), "b")
+})
+```
+
+## Ask for a small fix
+
+Send this in the connected chat. Review each command before approving it. If you pasted the code without a repo, ask for the corrected file and run the test yourself.
+
+```text
+Run node --test last.test.mjs and explain why it fails.
+Fix only last(). Add a test that expects undefined for [].
+Run both tests and show the diff. Stop before opening a PR.
+```
+
+## What to look for
+
+The original test fails because the last valid index is length minus one. Check that the agent uses `items[items.length - 1]` or `items.at(-1)`, preserves the first assertion and shows two passing tests.
+
+## Limitations
+
+A web chat cannot see local files automatically. Sandbox edits require a connected GitHub repo and pull requests require write access.
+
+A passing test only covers the inputs it checks. Review the diff and run your full suite before merging.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).
+
+# Reduce Claude Code token usage
+
+https://www.freeai.com/integrations/claude-code
+
+Let FreeAI draft the test cases. Keep Claude Code in charge of checking the results and editing your project.
+
+## Install the FreeAI skill
+
+Use Node.js 22.20 or newer and Git. Run this in your project and select a project install when prompted. You can [inspect the skill on GitHub](https://github.com/cheaper-inference/freeai-skill) first.
+
+```bash
+npx skills add cheaper-inference/freeai-skill --skill freeai -a claude-code
+```
+
+## Set your FreeAI token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy it while it’s visible. Run this in Bash or Zsh and paste the token at the hidden prompt. Keep this terminal open for the next steps.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY && printf "\n"
+```
+
+## Delegate a test matrix
+
+Start a new Claude Code session from this terminal. Use the [skill command](https://code.claude.com/docs/en/skills) to send one synthetic specification. Ask for the cases in a compact format so Claude can check them without reading a long explanation.
+
+```text
+/freeai Ask FreeAI for five input and output pairs for
+clamp(n, 0, 10). Use inputs -1, 0, 5, 10 and 11.
+Send only this synthetic specification.
+Return a compact table. Check each pair locally using
+Math.min(10, Math.max(0, n)). Read only the skill and its helper.
+```
+
+## Check the boundaries
+
+Run this independently to check the five expected results. The example uses Node and reads no files.
+
+```bash
+node -e 'console.log([-1, 0, 5, 10, 11].map(n => Math.min(10, Math.max(0, n))))'
+```
+
+## What to look for
+
+Look for a FreeAI helper call and cases below, at and above the bounds. For example, −1 maps to 0, 5 maps to 5 and 11 maps to 10. Check that Claude ran the comparison and reported any mismatches.
+
+## Limitations
+
+Claude still uses tokens to plan, call the skill and read the result. A small task can cost more to delegate. Compare usage on similar batches with and without the skill.
+
+Keep Claude’s provider settings. FreeAI’s Chat Completions endpoint cannot serve Claude Code’s native Messages requests.
+
+The skill accepts up to 16 KiB per prompt, requests up to 2,048 output tokens and stops after 90 seconds. Split large tasks into separate requests.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).
+
+# Reduce Codex token usage
+
+https://www.freeai.com/integrations/codex
+
+Ask FreeAI for a second opinion on a bug. Codex can check the finding locally and apply the smallest fix.
+
+## Install the FreeAI skill
+
+Use Node.js 22.20 or newer and Git. Run this in your project and select a project install when prompted. You can [inspect the skill on GitHub](https://github.com/cheaper-inference/freeai-skill) first.
+
+```bash
+npx skills add cheaper-inference/freeai-skill --skill freeai -a codex
+```
+
+## Set your FreeAI token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy it while it’s visible. Run this in Bash or Zsh and paste the token at the hidden prompt. Keep this terminal open for the next steps.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY && printf "\n"
+```
+
+## Ask for a second opinion
+
+Start Codex CLI in the same project and terminal. Invoke [the installed skill](https://developers.openai.com/codex/skills/) in the Codex prompt. Keep the review short enough for Codex to check with a single assertion.
+
+```text
+$freeai Send only this synthetic function to FreeAI.
+It should return the final element of a nonempty array.
+function last(xs) { return xs[xs.length] }
+Ask for one failing input and a one-line fix.
+Verify both in Node and show me the result. Do not edit files.
+```
+
+## Reproduce the failure
+
+You can check the finding independently. The array has two items, so the last valid index is 1.
+
+```bash
+node -e 'const xs = [3, 7]
+console.log(xs[xs.length], xs[xs.length - 1])'
+```
+
+## What to look for
+
+The terminal should print `undefined 7`. Confirm that Codex called the helper and verified the fix. A correct answer by itself doesn’t show which model did the work.
+
+## Limitations
+
+The skill leaves the Codex provider in place. Codex still spends tokens directing the review and checking the answer. Measure similar tasks to see whether you save tokens.
+
+The helper needs permission to reach www.freeai.com. If network access is blocked, Codex can review locally, but that work uses your primary model.
+
+The skill accepts up to 16 KiB per prompt, requests up to 2,048 output tokens and stops after 90 seconds. Split large tasks into separate requests.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).
+
+# Free models for OpenCode
+
+https://www.freeai.com/integrations/opencode
+
+Add FreeAI as a provider in OpenCode v2. Choose a free model for one task without changing your default.
+
+## Install OpenCode v2
+
+If you already use OpenCode, check `opencode --version` first. The [v2 provider format](https://opencode.ai/docs/providers/) differs from v1.
+
+```bash
+npm install -g @opencode/cli
+```
+
+## Set your FreeAI token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy it while it’s visible. Run this in Bash or Zsh and paste the token at the hidden prompt. Keep this terminal open for the next steps.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY && printf "\n"
+```
+
+## Add the FreeAI provider
+
+Save this as `opencode.json` in your project. If you already have a config, merge just the `freeai` entry into `providers`. Leave the default model unchanged.
+
+```json
+{
+  "providers": {
+    "freeai": {
+      "name": "FreeAI",
+      "env": ["FREEAI_API_KEY"],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": { "baseURL": "https://www.freeai.com/api/v1" },
+      "models": { "auto/coding:free": { "name": "FreeAI Auto Coding" } }
+    }
+  }
+}
+```
+
+## Choose FreeAI for one request
+
+Run the command in the project directory or select **FreeAI Auto Coding** in `/models`. The first `freeai/` selects the provider. Everything after it is the model ID.
+
+```bash
+opencode run --model freeai/auto/coding:free "Reply with only OK. Do not use tools."
+```
+
+## What to look for
+
+Look for OK in the reply. If the provider is missing, check that OpenCode loaded the project config. For a 401, restart the OpenCode server with FREEAI_API_KEY in its environment.
+
+## Limitations
+
+This configuration adds one Auto entry. The underlying model can change with capacity. Use [the models endpoint](https://www.freeai.com/docs#list-models) to find other free IDs.
+
+Model capabilities vary. A successful text prompt doesn’t guarantee that a particular combination of images and tools will work.
+
+FreeAI has no per-minute or daily request limits. If you receive [HTTP 429](https://www.freeai.com/docs/errors), follow the Retry-After header when present.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).
+
+# Free AI models for Cursor
+
+https://www.freeai.com/integrations/cursor
+
+Send a selected snippet to a free model through a local MCP tool. Keep your usual Cursor model for chat and edits.
+
+## Install the review server
+
+Use Node.js 22.14 or newer and a Bash or Zsh terminal. This installs the MCP SDK in a separate directory and downloads [the server source](https://www.freeai.com/examples/freeai-review.mjs). Inspect it before connecting your client.
+
+```bash
+(
+  mkdir -p "$HOME/.freeai/review" &&
+  cd "$HOME/.freeai/review" &&
+  npm init -y &&
+  npm install --ignore-scripts --save-exact @modelcontextprotocol/server@2.4.0 zod@4.6.7 &&
+  curl -fsSLo freeai-review.mjs https://www.freeai.com/examples/freeai-review.mjs
+)
+```
+
+## Set your FreeAI token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy it while it’s visible. Run this in Bash or Zsh and paste the token at the hidden prompt. Keep this terminal open for the next steps.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY && printf "\n"
+```
+
+## Connect Cursor to the tool
+
+Merge the following into `.cursor/mcp.json` in your project. Fully quit Cursor, then open the project from the terminal that has your token. If you start it from a launcher, supply the same environment variable there. Enable the server in [MCP settings](https://cursor.com/docs/context/mcp).
+
+```json
+{
+  "mcpServers": {
+    "freeai": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${userHome}/.freeai/review/freeai-review.mjs"],
+      "env": { "FREEAI_API_KEY": "${env:FREEAI_API_KEY}" }
+    }
+  }
+}
+```
+
+## Request a review in Cursor
+
+Open an agent chat. When the tool call appears, check that its arguments contain only the example function before approving it.
+
+```text
+Call freeai_review_code once with only this snippet:
+function first(xs) { return xs[1] }
+The function should return the first item.
+Show the failing input and proposed fix. Make no edits.
+```
+
+## What to look for
+
+Look for the freeai_review_code tool call in Cursor. With [7] as input, the function returns undefined. Arrays start at index 0, so the fix is xs[0]. Check it with a one-element array before accepting the change.
+
+## Limitations
+
+This connects Cursor to a free model through a tool. It leaves Tab completion and the Agent model unchanged. Cursor’s own usage charges may still apply.
+
+This example reviews one snippet of up to 12,000 characters per call. It times out after 90 seconds and cannot access files, run tests or edit your repo.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).
+
+# Free coding MCP server
+
+https://www.freeai.com/mcp
+
+Use the official FreeAI.com MCP server to review code, generate tests and delegate work to a cloud sandbox. It gives your coding assistant eight tools.
+
+## Set your FreeAI token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy it while it’s visible. Run this in Bash or Zsh and paste the token at the hidden prompt. Keep this terminal open for the next steps.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY && printf "\n"
+```
+
+## Connect the official MCP server
+
+Use Node.js 22.14 or newer. Review the [FreeAI MCP source](https://github.com/cheaper-inference/freeai-mcp) before installing. Run these commands in Bash or Zsh with Claude Code installed. The single quotes keep the key out of the saved command.
+
+```bash
+claude mcp add --scope user --env 'FREEAI_API_KEY=${FREEAI_API_KEY}' --transport stdio freeai -- npx -y freeai-mcp@0.1.0
+claude mcp get freeai
+```
+
+## Check the connection
+
+Start Claude Code from the shell where you set your key. Try model discovery, then ask for a short reply. Review the arguments before approving either tool.
+
+```text
+Call freeai_list_models, then call freeai_ask with the prompt ‘Reply with only OK.’
+```
+
+## Call the review tool
+
+Check `/mcp` in Claude Code for the connected server. Paste this prompt and approve the call only after inspecting the snippet.
+
+```text
+Call freeai_review_code with this argument:
+{"code":"function first(xs) { return xs[1] }"}
+Report the failing input and minimal fix. Do not change files.
+```
+
+## What to look for
+
+With [7] as input, the function returns undefined. Arrays start at index 0, so the fix is xs[0]. Check it with a one-element array before accepting the change.
+
+## Limitations
+
+The server sends approved arguments to FreeAI. It does not read local files itself. For a single review tool, see the [standalone Cursor example](https://www.freeai.com/integrations/cursor).
+
+Use `freeai_write_tests` to draft tests. Run them locally to verify the results.
+
+For sandbox work, use `freeai_delegate_task` with a repository you can share. Check `freeai_task_status`, inspect `freeai_get_diff` and use `freeai_cancel_task` to stop an active task.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).
+
+# Free coding agent skills
+
+https://www.freeai.com/skills
+
+Install the FreeAI skill to delegate tests, documentation and code reviews. Preview what leaves your machine before sending a prompt.
+
+## Install the FreeAI skill
+
+Use Node.js 22.20 or newer and Git. Run this in your project and select a project install when prompted. You can [inspect the skill on GitHub](https://github.com/cheaper-inference/freeai-skill) first.
+
+```bash
+npx skills add cheaper-inference/freeai-skill
+```
+
+## Preview a prompt offline
+
+For this example, choose Codex and a project install. Run this from the project root. For Claude Code, use `.claude/skills` in place of `.agents/skills`. Without flags the helper prints a byte count and digest locally.
+
+```bash
+printf '%s' 'Give three edge cases for clamp(n, 0, 10).' |
+  node .agents/skills/freeai/scripts/delegate.mjs
+```
+
+## Set your FreeAI token
+
+Sign in to [Settings → API](https://www.freeai.com/settings/api), choose **Create token** and copy it while it’s visible. Run this in Bash or Zsh and paste the token at the hidden prompt. Keep this terminal open for the next steps.
+
+```bash
+printf "FreeAI token: " && read -rs FREEAI_API_KEY && export FREEAI_API_KEY && printf "\n"
+```
+
+## Try a documentation task
+
+The same skill can draft examples, suggest tests or review a change. Use `--public` only for public or invented inputs like this one. The helper reads standard input and sends one request.
+
+```bash
+printf '%s' 'Write a one-line description of clamp(n, 0, 10) and show examples for -1, 5 and 11.' |
+  node .agents/skills/freeai/scripts/delegate.mjs --public
+```
+
+## Compare costs for paid models (optional)
+
+If your app also uses paid APIs, you can install [Reduce AI Costs](https://github.com/cheaper-inference/reduce-ai-costs) separately in the app directory. Ask your agent to compare paid calls with Cheaper Inference prices and exclude free requests. The audit needs no API key and leaves your provider settings unchanged.
+
+```bash
+npx skills add cheaper-inference/reduce-ai-costs --skill reduce-ai-costs
+```
+
+## What to look for
+
+The offline preview should report 42 bytes. The online examples should map −1 to 0, 5 to 5 and 11 to 10. Start a new agent session to invoke the same skill from your chat.
+
+## Limitations
+
+The package installs one skill with several uses. It keeps your main provider, reads only the prompt passed to the helper and leaves edits to your agent.
+
+The skill accepts up to 16 KiB per prompt, requests up to 2,048 output tokens and stops after 90 seconds. Split large tasks into separate requests.
+
+For private excerpts, preview the exact input and get approval before sending it. The digest checks for changes to the text and cannot verify consent.
+
+Some model providers may train on prompts. Remove secrets and get permission before sending private code. Read the [privacy policy](https://www.freeai.com/privacy).

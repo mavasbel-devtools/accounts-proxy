@@ -69,6 +69,7 @@ export const REFERENCE_PROVIDER: Readonly<Record<ProviderId, string | undefined>
   opencode: "opencode",
   "opencode-go": "opencode-go",
   "cheaper-inference": undefined,
+  freeai: undefined,
 };
 export const REFERENCE_PROVIDERS: readonly string[] = [...new Set(Object.values(REFERENCE_PROVIDER).filter((p): p is string => p !== undefined))];
 
@@ -177,9 +178,6 @@ function describeModel(catalog: ModelCatalog, model: ModelInfo, referenceProvide
     model: model.address.model,
     name: (out["name"] as string | undefined) ?? model.displayName,
     formats: modelFormats(catalog, model),
-    ...(out["contextWindow"] !== undefined ? { contextWindow: out["contextWindow"] as number } : {}),
-    ...(out["maxOutputTokens"] !== undefined ? { maxOutputTokens: out["maxOutputTokens"] as number } : {}),
-    ...(out["createdAt"] !== undefined ? { createdAt: out["createdAt"] as string } : {}),
     sources,
   };
 }

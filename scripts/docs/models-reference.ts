@@ -27,6 +27,7 @@ const ALL_PROVIDERS = [
   "  opencode-go: {enabled: true}",
   "  cheaper-inference: {enabled: true}",
   "  relay-agy: {enabled: true, acknowledgeTermsRisk: true}",
+  "  freeai: {enabled: true}",
   "",
 ].join("\n");
 
@@ -64,6 +65,7 @@ const LIST_SOURCE: Readonly<Record<string, { readonly from: string; readonly dae
   "opencode-go": { from: "the reference catalog's `opencode-go` provider (`docs/reference/specs/models-opencode-reference.json`; recon gap O5)", daemon: "37, stored copy" },
   "cheaper-inference": { from: "the committed vendor list `docs/reference/specs/cheaper-inference-public-models.json`", daemon: "91, stored copy" },
   "relay-agy": { from: "the committed capture `tests/fixtures/captures/p0-live/e5/fetch-available-models.json` (the replay's answer to the ported `v1internal:fetchAvailableModels` on the shared antigravity login; relay-agy has no built-in list)", daemon: "32, generated (the provider postdates 2026-10-17)" },
+  freeai: { from: "the built-in list `FREEAI_BUILTIN` (`packages/provider-freeai/src/domain/builtin-models.ts`; no key in the generation)", daemon: "generated (the provider postdates 2026-10-17; no live key verification)" },
 };
 
 const FORMAT: Readonly<Record<string, string>> = { "anthropic-messages": "Messages", "openai-chat": "Chat", "openai-responses": "Responses", gemini: "Gemini" };
@@ -109,7 +111,7 @@ export function renderModelsReference(catalogs: readonly Catalog[], config: Open
   const lines: string[] = [
     "# Model reference (generated)",
     "",
-    "Every model of the eight providers with its native formats, limits, media, tools, reasoning controls, price and",
+    "Every model of the nine providers with its native formats, limits, media, tools, reasoning controls, price and",
     "opencode variants. **Generated, do not edit:** `bun scripts/docs/models-reference.ts` writes this file from the",
     "proxy's own `models --json` and `opencode-config` (plan 2026-10-16 decision D4); the e2e test",
     "`apps/proxy/tests/e2e/docs.test.ts` regenerates it inside `bun run verify` and fails when it differs.",

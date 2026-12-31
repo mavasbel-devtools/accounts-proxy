@@ -106,7 +106,7 @@ describe("OpencodeConfigCodec.config", () => {
   test("the schema check catches a wrong document; names and ids", () => {
     expect(validate(schema, { providers: { x: { models: { m: { limit: { context: "1" }, nope: 1 } } } } })).toEqual(["$.providers.x.models.m.limit.context: expected integer, got string", "$.providers.x.models.m.nope: not allowed"]);
     expect(opencodeProviderId("opencode-go")).toBe("ap-opencode-go");
-    expect(Object.keys(PROVIDER_DISPLAY_NAMES)).toHaveLength(8);
+    expect(Object.keys(PROVIDER_DISPLAY_NAMES)).toHaveLength(9);
   });
 
   test("exactly one ap-relay-agy entry per catalog model", () => {

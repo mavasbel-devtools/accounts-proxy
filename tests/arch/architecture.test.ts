@@ -215,6 +215,7 @@ describe("architecture law", () => {
       "@accounts-proxy/provider-antigravity",
       "@accounts-proxy/provider-cheaper-inference",
       "@accounts-proxy/provider-claude",
+      "@accounts-proxy/provider-freeai",
       "@accounts-proxy/provider-gateway",
       "@accounts-proxy/provider-openai",
       "@accounts-proxy/provider-opencode",

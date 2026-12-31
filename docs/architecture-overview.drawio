@@ -1,0 +1,88 @@
+<mxfile host="accounts-proxy" version="2">
+  <diagram id="overview" name="Architecture overview">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" page="1" pageWidth="1160" pageHeight="640">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="title" value="Architecture: accounts-proxy and all nine providers" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=16;" vertex="1" parent="1">
+          <mxGeometry x="40" y="12" width="900" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="clients" value="Client apps and SDKs&#10;Claude Code · opencode · pi&#10;OpenAI, Anthropic and Google SDKs&#10;call 127.0.0.1:4141 with the proxy token" style="rounded=1;whiteSpace=wrap;fillColor=#f5f5f5;" vertex="1" parent="1">
+          <mxGeometry x="40" y="270" width="210" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="configs" value="Client configurations&#10;GET /opencode/config.json&#10;GET /pi/models.json&#10;one ap-&lt;provider&gt; per enabled provider" style="rounded=1;whiteSpace=wrap;fillColor=#dae8fc;" vertex="1" parent="1">
+          <mxGeometry x="40" y="70" width="210" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="daemon" value="accounts-proxy local daemon&#10;127.0.0.1 only, proxy token required&#10;resolve &lt;provider&gt;/&lt;model&gt; or proxy.yaml alias&#10;check provider enabled and native format&#10;load credential from accounts.json&#10;forward upstream; no automatic account rotation" style="rounded=1;whiteSpace=wrap;fillColor=#d5e8d4;" vertex="1" parent="1">
+          <mxGeometry x="330" y="250" width="270" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="claude" value="claude&#10;subscription · Anthropic Messages" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;" vertex="1" parent="1">
+          <mxGeometry x="820" y="20" width="290" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="antigravity" value="antigravity&#10;subscription · Gemini (near-native)" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;" vertex="1" parent="1">
+          <mxGeometry x="820" y="80" width="290" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="relay-agy" value="relay-agy&#10;subscription · all four formats, translated at the seam" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;" vertex="1" parent="1">
+          <mxGeometry x="820" y="140" width="290" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="openai" value="openai&#10;subscription · OpenAI Responses" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;" vertex="1" parent="1">
+          <mxGeometry x="820" y="200" width="290" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="openrouter" value="openrouter&#10;API key · per model: Chat, Responses, Messages" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;" vertex="1" parent="1">
+          <mxGeometry x="820" y="260" width="290" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="opencode" value="opencode&#10;API key · per model: Chat, Responses, Messages, Gemini" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;" vertex="1" parent="1">
+          <mxGeometry x="820" y="320" width="290" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="opencode-go" value="opencode-go&#10;API key · per model: Chat, Responses, Messages" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;" vertex="1" parent="1">
+          <mxGeometry x="820" y="380" width="290" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="cheaper-inference" value="cheaper-inference&#10;API key · per model: Messages, Chat, Responses" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;" vertex="1" parent="1">
+          <mxGeometry x="820" y="440" width="290" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="freeai" value="freeai&#10;API key · Chat only (other formats 400 unsupported_feature)" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;" vertex="1" parent="1">
+          <mxGeometry x="820" y="500" width="290" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="e-clients-daemon" value="request" edge="1" parent="1" source="clients" target="daemon" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e-daemon-configs" value="serves configuration" edge="1" parent="1" source="daemon" target="configs" style="endArrow=open;dashed=1;labelBackgroundColor=#ffffff;html=1;">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e-configs-clients" value="selects ap-&lt;provider&gt; and model" edge="1" parent="1" source="configs" target="clients" style="endArrow=block;dashed=1;labelBackgroundColor=#ffffff;html=1;">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="55" y="0" as="offset"/></mxGeometry>
+        </mxCell>
+        <mxCell id="e-claude" value="route" edge="1" parent="1" source="daemon" target="claude" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        </mxCell>
+        <mxCell id="e-antigravity" value="route" edge="1" parent="1" source="daemon" target="antigravity" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        </mxCell>
+        <mxCell id="e-relay-agy" value="route" edge="1" parent="1" source="daemon" target="relay-agy" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        </mxCell>
+        <mxCell id="e-openai" value="route" edge="1" parent="1" source="daemon" target="openai" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        </mxCell>
+        <mxCell id="e-openrouter" value="route" edge="1" parent="1" source="daemon" target="openrouter" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        </mxCell>
+        <mxCell id="e-opencode" value="route" edge="1" parent="1" source="daemon" target="opencode" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        </mxCell>
+        <mxCell id="e-opencode-go" value="route" edge="1" parent="1" source="daemon" target="opencode-go" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        </mxCell>
+        <mxCell id="e-cheaper-inference" value="route" edge="1" parent="1" source="daemon" target="cheaper-inference" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        </mxCell>
+        <mxCell id="e-freeai" value="route" edge="1" parent="1" source="daemon" target="freeai" style="endArrow=block;labelBackgroundColor=#ffffff;html=1;">
+          <mxGeometry x="0.5" relative="1" as="geometry"><mxPoint x="-55" y="0" as="offset"/></mxGeometry>
+        </mxCell>
+        <mxCell id="legend" value="Legend: the daemon routes a request to the provider only when that model serves the request format natively; credentials live in accounts.json. Subscription providers keep OAuth sessions; API-key gateways store a key entered at a hidden prompt. relay-agy and antigravity share the Google account pool; opencode and opencode-go share one OpenCode Console account." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="40" y="570" width="970" height="45" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

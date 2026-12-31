@@ -130,10 +130,11 @@ describe("parseReference (models.dev format)", () => {
       openai: {
         npm: "@ai-sdk/openai",
         models: {
-          a: { status: "beta", interleaved: "reasoning_content", provider: { npm: "@ai-sdk/anthropic" }, cost: { input: 1, output: 2, tiers: [{ input: 3, output: 4, tier: { type: "context", size: 10 } }, { input: 5, output: 6, tier: { type: "other", size: 1 } }, { input: 5, tier: { type: "context", size: 2 } }, { input: 1, output: 1, tier: { type: "context", size: 0 } }, 7, { tier: 1 }] } },
+          a: { status: "beta", interleaved: "reasoning_content", provider: { npm: "@ai-sdk/anthropic" }, cost: { input: 1, output: 2, tiers: [{ input: 3, output: 4, tier: { type: "context", size: 10 } }, { input: 5, output: 6, tier: { type: "other", size: 1 } }, { input: 5, tier: { type: "context", size: 2 } }, { input: 1, output: 1, tier: { type: "context", size: 0 } }, 7, { tier: 1 }, { input: 1, output: 1, tier: null }] } },
           b: { status: "active", interleaved: { field: "reasoning_details" }, limit: { context: 0, output: 1.5, input: 3 } },
           c: { interleaved: true, cost: { input: 1 }, limit: 7, modalities: { input: "text", output: [] } },
           d: 5,
+          e: { name: "", description: 5, cost: { input: 0, output: 0, cache_read: -1, cache_write: Infinity } },
         },
       },
       google: { models: [] },
@@ -144,6 +145,7 @@ describe("parseReference (models.dev format)", () => {
     expect(openai.get("a")).toEqual({ status: "beta", interleavedField: "reasoning_content", aiSdkPackage: "@ai-sdk/anthropic", cost: [{ input: 1, output: 2 }, { input: 3, output: 4, tier: { type: "context", size: 10 } }] });
     expect(openai.get("b")).toEqual({ interleavedField: "reasoning_details", inputLimit: 3, aiSdkPackage: "@ai-sdk/openai" });
     expect(openai.get("c")).toEqual({ aiSdkPackage: "@ai-sdk/openai" });
+    expect(openai.get("e")).toEqual({ aiSdkPackage: "@ai-sdk/openai", cost: [{ input: 0, output: 0 }] });
     expect(openai.has("d")).toBe(false);
     expect(parseReference(null).size).toBe(0);
   });
@@ -159,7 +161,7 @@ describe("parseReference (models.dev format)", () => {
 
 describe("helpers", () => {
   test("perMillion: per-token or per-million decimal strings and numbers, 12 significant digits; anything else absent", () => {
-    expect([perMillion("0.00000005", "token"), perMillion(0.000003, "token"), perMillion("1.650000", "million"), perMillion(" ", "million"), perMillion("-1", "million"), perMillion(null, "token"), perMillion("x", "token")]).toEqual([0.05, 3, 1.65, undefined, undefined, undefined, undefined]);
+    expect([perMillion("0.00000005", "token"), perMillion(0.000003, "token"), perMillion("1.650000", "million"), perMillion(0, "million"), perMillion(" ", "million"), perMillion("-1", "million"), perMillion(null, "token"), perMillion("x", "token")]).toEqual([0.05, 3, 1.65, 0, undefined, undefined, undefined, undefined]);
   });
 
   test("compactDetails keeps the stated fields only; withDetails spreads only stated details", () => {

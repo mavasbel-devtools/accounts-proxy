@@ -31,4 +31,5 @@ export const PROVIDER_DISPLAY_NAMES: Readonly<Record<ProviderId, string>> = {
   "opencode-go": "OpenCode Go",
   "cheaper-inference": "Cheaper Inference",
   "relay-agy": "relay-agy",
+  freeai: "FreeAI",
 };

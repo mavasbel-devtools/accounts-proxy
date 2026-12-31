@@ -36,7 +36,7 @@ describe("json", () => {
 
 describe("models", () => {
   test("provider ids", () => {
-    expect(PROVIDER_IDS).toEqual(["claude", "antigravity", "openai", "openrouter", "opencode", "opencode-go", "cheaper-inference", "relay-agy"]);
+    expect(PROVIDER_IDS).toEqual(["claude", "antigravity", "openai", "openrouter", "opencode", "opencode-go", "cheaper-inference", "relay-agy", "freeai"]);
     expect(SUBSCRIPTION_PROVIDERS).toEqual(["claude", "antigravity", "openai", "relay-agy"]);
     expect(isProviderId("antigravity")).toBe(true);
     expect(isProviderId("relay-agy")).toBe(true);

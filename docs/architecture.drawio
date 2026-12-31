@@ -1,5 +1,5 @@
 <mxfile host="accounts-proxy" version="2">
-  <diagram id="components" name="Components (2026-10-18; P5 cancelled)">
+  <diagram id="components" name="Components (2026-12-30; P5 cancelled)">
     <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" page="1" pageWidth="2100" pageHeight="1000">
       <root>
         <mxCell id="0"/>
@@ -74,7 +74,7 @@
         <mxCell id="gateway" value="packages/provider-gateway · domain + adapters/outbound (plan P4.6)&#10;GatewayProvider (native cells per model format: bare model id, bearer key, vendor and workspace headers, conversation session id Z24, answer unchanged) · GatewayCatalog (live → 24 h copy → built-in) · GatewayModelList · GatewayKeySession · GatewayKeyLogin&#10;(ports/outbound: GatewayKeySessionPort · GatewayCatalogPort · GatewayCatalogSourcePort)" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;" vertex="1" parent="1">
           <mxGeometry x="1720" y="380" width="320" height="130" as="geometry"/>
         </mxCell>
-        <mxCell id="vendors" value="packages/provider-openrouter · provider-opencode · provider-cheaper-inference&#10;GatewaySpec per vendor · OpenRouterOAuthClient (PKCE → API key) · OpenRouterKeyLogin · OpenRouterCatalogSource · OpenRouterQuota · OpencodeCatalogSource (+ formats from the reference catalog models.opencode.ai) · OpencodeConsoleClient (device login, renewal, identity, workspace config) · OpencodeDeviceLogin · OpencodeKeyLogin · ConsoleSession (shared by opencode and opencode-go) · ConsoleGatewaySession · CheaperCatalogSource · CheaperKeyLogin · CheaperQuota · built-in model lists&#10;(provider-opencode ports/outbound: ConsoleApiPort)" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;" vertex="1" parent="1">
+        <mxCell id="vendors" value="packages/provider-openrouter · provider-opencode · provider-cheaper-inference · provider-freeai&#10;GatewaySpec per vendor · OpenRouterOAuthClient (PKCE → API key) · OpenRouterKeyLogin · OpenRouterCatalogSource · OpenRouterQuota · OpencodeCatalogSource (+ formats from the reference catalog models.opencode.ai) · OpencodeConsoleClient (device login, renewal, identity, workspace config) · OpencodeDeviceLogin · OpencodeKeyLogin · ConsoleSession (shared by opencode and opencode-go) · ConsoleGatewaySession · CheaperCatalogSource · CheaperKeyLogin · CheaperQuota · FREEAI_SPEC (Chat only) · FreeAiCatalogSource · FreeAiKeyLogin · built-in model lists (FREEAI_BUILTIN)&#10;(provider-opencode ports/outbound: ConsoleApiPort)" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;" vertex="1" parent="1">
           <mxGeometry x="1720" y="560" width="320" height="130" as="geometry"/>
         </mxCell>
         <mxCell id="e20" value="implements ProviderPort, OAuthClientPort" edge="1" parent="1" source="openai" target="core" style="endArrow=block;dashed=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
@@ -85,7 +85,7 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="request-flow" name="Request flow (2026-10-18)">
+  <diagram id="request-flow" name="Request flow (2026-12-30)">
     <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" page="1" pageWidth="2100" pageHeight="500">
       <root>
         <mxCell id="0"/>
@@ -108,7 +108,7 @@
         <mxCell id="f-transport" value="apps/proxy · HttpTransportPort ← FetchTransport&#10;idle longer than UPSTREAM_IDLE_TIMEOUT_MS = 600_000 → 504 upstream_timeout&#10;no HTTP answer (DNS, refused, reset) → 502 upstream_unreachable" style="rounded=1;whiteSpace=wrap;fillColor=#dae8fc;" vertex="1" parent="1">
           <mxGeometry x="1490" y="80" width="250" height="230" as="geometry"/>
         </mxCell>
-        <mxCell id="f-upstream" value="Upstream&#10;api.anthropic.com · daily-cloudcode-pa.googleapis.com · api.openai.com · openrouter.ai · opencode.ai · api.cheaperinference.com" style="rounded=1;whiteSpace=wrap;fillColor=#eeeeee;" vertex="1" parent="1">
+        <mxCell id="f-upstream" value="Upstream&#10;api.anthropic.com · daily-cloudcode-pa.googleapis.com · api.openai.com · openrouter.ai · opencode.ai · api.cheaperinference.com · www.freeai.com" style="rounded=1;whiteSpace=wrap;fillColor=#eeeeee;" vertex="1" parent="1">
           <mxGeometry x="1780" y="80" width="250" height="230" as="geometry"/>
         </mxCell>
         <mxCell id="e-f-client-f-server" value="request" edge="1" parent="1" source="f-client" target="f-server" style="endArrow=block;"><mxGeometry relative="1" as="geometry"/></mxCell>
@@ -179,8 +179,8 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="matrix" name="Format × provider matrix (2026-12-20)">
-    <mxGraphModel dx="1780" dy="1000" grid="1" gridSize="10" page="1" pageWidth="1610" pageHeight="400">
+  <diagram id="matrix" name="Format × provider matrix (2026-12-30)">
+    <mxGraphModel dx="1780" dy="1000" grid="1" gridSize="10" page="1" pageWidth="1790" pageHeight="400">
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
@@ -211,6 +211,9 @@
         <mxCell id="m-r0-c8" value="cheaper-inference" style="whiteSpace=wrap;fillColor=#e1d5e7;" vertex="1" parent="1">
           <mxGeometry x="1400" y="40" width="170" height="50" as="geometry"/>
         </mxCell>
+        <mxCell id="m-r0-c9" value="freeai" style="whiteSpace=wrap;fillColor=#e1d5e7;" vertex="1" parent="1">
+          <mxGeometry x="1570" y="40" width="170" height="50" as="geometry"/>
+        </mxCell>
         <mxCell id="m-r1-c0" value="Anthropic Messages" style="whiteSpace=wrap;fillColor=#e1d5e7;" vertex="1" parent="1">
           <mxGeometry x="40" y="90" width="170" height="50" as="geometry"/>
         </mxCell>
@@ -237,6 +240,9 @@
         </mxCell>
         <mxCell id="m-r1-c8" value="native per model" style="whiteSpace=wrap;fillColor=#d5e8d4;" vertex="1" parent="1">
           <mxGeometry x="1400" y="90" width="170" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="m-r1-c9" value="—" style="whiteSpace=wrap;fillColor=#f5f5f5;" vertex="1" parent="1">
+          <mxGeometry x="1570" y="90" width="170" height="50" as="geometry"/>
         </mxCell>
         <mxCell id="m-r2-c0" value="OpenAI Chat Completions" style="whiteSpace=wrap;fillColor=#e1d5e7;" vertex="1" parent="1">
           <mxGeometry x="40" y="140" width="170" height="50" as="geometry"/>
@@ -265,6 +271,9 @@
         <mxCell id="m-r2-c8" value="native per model" style="whiteSpace=wrap;fillColor=#d5e8d4;" vertex="1" parent="1">
           <mxGeometry x="1400" y="140" width="170" height="50" as="geometry"/>
         </mxCell>
+        <mxCell id="m-r2-c9" value="native" style="whiteSpace=wrap;fillColor=#d5e8d4;" vertex="1" parent="1">
+          <mxGeometry x="1570" y="140" width="170" height="50" as="geometry"/>
+        </mxCell>
         <mxCell id="m-r3-c0" value="OpenAI Responses" style="whiteSpace=wrap;fillColor=#e1d5e7;" vertex="1" parent="1">
           <mxGeometry x="40" y="190" width="170" height="50" as="geometry"/>
         </mxCell>
@@ -291,6 +300,9 @@
         </mxCell>
         <mxCell id="m-r3-c8" value="native per model" style="whiteSpace=wrap;fillColor=#d5e8d4;" vertex="1" parent="1">
           <mxGeometry x="1400" y="190" width="170" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="m-r3-c9" value="—" style="whiteSpace=wrap;fillColor=#f5f5f5;" vertex="1" parent="1">
+          <mxGeometry x="1570" y="190" width="170" height="50" as="geometry"/>
         </mxCell>
         <mxCell id="m-r4-c0" value="Gemini generateContent" style="whiteSpace=wrap;fillColor=#e1d5e7;" vertex="1" parent="1">
           <mxGeometry x="40" y="240" width="170" height="50" as="geometry"/>
@@ -319,8 +331,11 @@
         <mxCell id="m-r4-c8" value="—" style="whiteSpace=wrap;fillColor=#f5f5f5;" vertex="1" parent="1">
           <mxGeometry x="1400" y="240" width="170" height="50" as="geometry"/>
         </mxCell>
+        <mxCell id="m-r4-c9" value="—" style="whiteSpace=wrap;fillColor=#f5f5f5;" vertex="1" parent="1">
+          <mxGeometry x="1570" y="240" width="170" height="50" as="geometry"/>
+        </mxCell>
         <mxCell id="m-note" value="Native per model: the models whose list entry names that format (docs/reference/2026-10-17-19-26-models.md). —: 400 unsupported_feature. Translated: relay-agy accepts all four formats and translates the turn at its seam." style="rounded=1;whiteSpace=wrap;fillColor=#ffffff;" vertex="1" parent="1">
-          <mxGeometry x="40" y="310" width="1530" height="50" as="geometry"/>
+          <mxGeometry x="40" y="310" width="1700" height="50" as="geometry"/>
         </mxCell>
       </root>
     </mxGraphModel>

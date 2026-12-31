@@ -10,7 +10,7 @@ export const LOGIN_HELP: CommandHelp = {
   synopsis: ["login <provider> [--manual] [--new] [--key] [--timeout-seconds N]"],
   summary: "sign in to a provider and make the account the active one",
   description: [
-    "The sign-in method depends on the provider: a browser sign-in with a loopback listener on 127.0.0.1 (claude, antigravity, openai, openrouter; the URL is printed too, in case the browser does not open), the OpenCode Console device login (opencode, opencode-go share one account: the code is printed and the approval page opened), or an API key typed at a hidden prompt (cheaper-inference). The account is stored only in the accounts file (`<data directory>/accounts.json`), owner-only (0600).",
+    "The sign-in method depends on the provider: a browser sign-in with a loopback listener on 127.0.0.1 (claude, antigravity, openai, openrouter; the URL is printed too, in case the browser does not open), the OpenCode Console device login (opencode, opencode-go share one account: the code is printed and the approval page opened), or an API key typed at a hidden prompt (cheaper-inference, freeai). The account is stored only in the accounts file (`<data directory>/accounts.json`), owner-only (0600).",
   ],
   arguments: [PROVIDER_ARGUMENT],
   options: [
@@ -31,6 +31,7 @@ export const LOGIN_HELP: CommandHelp = {
     { name: "bun run proxy login openai --new", text: "register another ChatGPT account; it becomes the active one" },
     { name: "bun run proxy login opencode", text: "the OpenCode Console device login (also used by opencode-go)" },
     { name: "bun run proxy login openrouter --key", text: "store an OpenRouter API key typed at a hidden prompt" },
+    { name: "bun run proxy login freeai", text: "store a FreeAI API key typed at a hidden prompt" },
   ],
 };
 

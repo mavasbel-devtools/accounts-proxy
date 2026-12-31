@@ -1,9 +1,10 @@
 # accounts-proxy
 
 A local daemon on `127.0.0.1` that serves the Anthropic Messages, OpenAI Chat Completions, OpenAI Responses and Gemini
-`generateContent` formats, and routes each request to one of eight providers: the subscription accounts `claude`,
-`antigravity`, `relay-agy` and `openai`, and the API-key gateways `openrouter`, `opencode`, `opencode-go` and
-`cheaper-inference` ([AGENTS.md](AGENTS.md) §1, [providers reference](docs/reference/2026-10-17-19-26-providers.md)).
+`generateContent` formats, and routes each request to one of nine providers: the subscription accounts `claude`,
+`antigravity`, `relay-agy` and `openai`, and the API-key gateways `openrouter`, `opencode`, `opencode-go`,
+`cheaper-inference` and `freeai` ([AGENTS.md](AGENTS.md) §1,
+[providers reference](docs/reference/2026-10-17-19-26-providers.md)).
 
 ## Why it exists
 
@@ -13,6 +14,19 @@ file that no client can read, and answers in the client's own error format. A mo
 provider serves natively; any other format answers `400 unsupported_feature`, except `relay-agy`, which accepts all
 four formats and translates the turn at its seam ([relay law](AGENTS.md) §1). Quota errors are surfaced with
 `retry-after` and there is no automatic account rotation ([AGENTS.md](AGENTS.md) §4).
+
+## How it works
+
+![Architecture overview: local proxy, request flow and all nine providers](docs/architecture-overview.drawio.svg)
+
+Each client calls one loopback endpoint with the proxy token and its own format (Anthropic Messages, OpenAI Chat
+Completions, OpenAI Responses or Gemini `generateContent`). The daemon authenticates the token, resolves the model as
+`<provider>/<model>` or a `proxy.yaml` alias, refuses a disabled provider (`503 provider_disabled`) and refuses a
+format the model does not serve natively (`400 unsupported_feature`, with no translation except `relay-agy`). It then
+loads the provider's credential from `<data>/accounts.json`, applies that provider's wire rules and forwards the turn.
+An upstream error keeps its status and `retry-after`; there is no automatic account rotation. The same daemon serves
+`GET /opencode/config.json` and `GET /pi/models.json` with one `ap-<provider>` for each enabled provider, including
+`ap-freeai` ([API reference](docs/reference/2026-10-17-19-26-proxy-api.md), [architecture](docs/architecture.md)).
 
 ## Prerequisites
 
@@ -54,7 +68,7 @@ Everything the proxy writes stays in the data directory: `accounts.json` (0600),
 
 ## Connect providers
 
-All commands run from the repository root. The example configuration enables all eight providers; sign in to the ones
+All commands run from the repository root. The example configuration enables all nine providers; sign in to the ones
 you plan to use:
 
 | Provider | Kind | Sign-in command | Notes |
@@ -67,6 +81,35 @@ you plan to use:
 | `opencode` | API-key gateway | `bun run proxy login opencode` | OpenCode Console device login; `--key` reads a service-account key at a hidden prompt. Shared with `opencode-go`. |
 | `opencode-go` | API-key gateway | none of its own | Reuses the `opencode` Console account (the workspace needs a Go subscription). |
 | `cheaper-inference` | API-key gateway | `bun run proxy login cheaper-inference` | API key at a hidden prompt, checked against the provider. |
+| `freeai` | API-key gateway | `bun run proxy login freeai` | FreeAI API key at a hidden prompt, checked with `GET /models`; native OpenAI Chat Completions only. |
+
+### FreeAI first-run check
+
+Create a FreeAI API token at `https://www.freeai.com/settings/api`, enable the provider in `.cache/proxy.yaml`, and
+sign in at the hidden prompt:
+
+```yaml
+providers:
+  freeai:
+    enabled: true
+```
+
+```sh
+bun run proxy login freeai
+bun run proxy models freeai
+bun run proxy opencode-config   # ap-freeai appears when enabled and its catalog is not unavailable
+bun run proxy pi-config         # the same provider as ap-freeai for pi
+```
+
+Send a native OpenAI Chat Completions turn to `http://127.0.0.1:4141/openai/v1/chat/completions` with model
+`freeai/auto/coding:free` (or another model from `bun run proxy models freeai`). Other formats answer
+`400 unsupported_feature` before any upstream call. The upstream `x-request-id` is forwarded on answers. A `401` keeps
+the vendor's answer unchanged: re-run `bun run proxy login freeai` with a valid key. A `429` keeps `retry-after`; there
+is no automatic account rotation. A vendor `model_not_free` error or any other vendor error keeps its status and body.
+The key is never printed; the full FreeAI contract is in the
+[providers reference](docs/reference/2026-10-17-19-26-providers.md#freeai) and
+[API capture](docs/reference/2026-12-30-14-31-freeai-api.md). Live vendor calls need the user's own FreeAI key and are
+not part of the repository tests.
 
 API keys are always entered at a hidden prompt, never as a command argument or environment variable. `account list`,
 `account use` and `account remove` manage multiple accounts per provider; `relay-agy` accepts the same three commands
@@ -134,7 +177,7 @@ opencode run -m ap-claude/claude-haiku-4-5-20251001 "Reply with OK."
 ```
 
 - One opencode provider `ap-<provider>` exists per enabled proxy provider: `ap-claude`, `ap-antigravity`,
-  `ap-relay-agy`, `ap-openai`, `ap-openrouter`, `ap-opencode`, `ap-opencode-go`, `ap-cheaper-inference`.
+  `ap-relay-agy`, `ap-openai`, `ap-openrouter`, `ap-opencode`, `ap-opencode-go`, `ap-cheaper-inference`, `ap-freeai`.
 - Every model carries its route, limits, media, price and opencode's own variants (`#low`, `#high`, …); `antigravity`
   and `relay-agy` have no variants because their thinking budget is the catalog's.
 - The first `opencode models` right after login can show no `ap-` provider while opencode is still loading the
@@ -250,12 +293,12 @@ the format answers `400 unsupported_feature`; `near-native` means the request is
 `translated` means `relay-agy` accepts the format and translates the turn at its seam. The same matrix is drawn on the
 architecture diagram's fourth page, and `apps/proxy/tests/unit/docs-in-step.test.ts` keeps the two equal.
 
-| Inbound format \ Provider | claude | antigravity | relay-agy | openai | openrouter | opencode | opencode-go | cheaper-inference |
-|---|---|---|---|---|---|---|---|---|
-| Anthropic Messages | native | — | translated | — | native | native per model | native per model | native per model |
-| OpenAI Chat Completions | — | — | translated | — | native | native per model | native per model | native per model |
-| OpenAI Responses | — | — | translated | native | native | native per model | native per model | native per model |
-| Gemini generateContent | — | near-native | translated | — | — | native per model | native per model | — |
+| Inbound format \ Provider | claude | antigravity | relay-agy | openai | openrouter | opencode | opencode-go | cheaper-inference | freeai |
+|---|---|---|---|---|---|---|---|---|---|
+| Anthropic Messages | native | — | translated | — | native | native per model | native per model | native per model | — |
+| OpenAI Chat Completions | — | — | translated | — | native | native per model | native per model | native per model | native |
+| OpenAI Responses | — | — | translated | native | native | native per model | native per model | native per model | — |
+| Gemini generateContent | — | near-native | translated | — | — | native per model | native per model | — | — |
 
 ## License
 

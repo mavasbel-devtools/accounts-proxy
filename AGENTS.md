@@ -5,12 +5,14 @@ Architecture: [docs/architecture.md](docs/architecture.md) · Binding decisions,
 
 ## 1. What this is
 A local daemon on `127.0.0.1` that exposes the Anthropic Messages, OpenAI Chat Completions, OpenAI Responses and
-Gemini `generateContent` formats and routes each request to one of seven providers:
+Gemini `generateContent` formats and routes each request to one of nine providers:
 - subscription providers: `claude` (Anthropic Messages upstream), `antigravity` (Google Cloud Code Assist envelope
-  upstream), `openai` (ChatGPT plan usage, OpenAI Responses upstream; plan v4 P4.5);
+  upstream), `openai` (ChatGPT plan usage, OpenAI Responses upstream; plan v4 P4.5), and `relay-agy` (client relay
+  over the shared Google account);
 - API-key gateways (plan P4.6; the 2026-10-06 "no API-key providers" decision was reversed on 2026-10-12, N1):
   `openrouter`, `opencode` (the OpenCode Console's inference gateway, `opencode.ai/inference`), `opencode-go`,
-  `cheaper-inference`.
+  `cheaper-inference`, and `freeai` (`https://www.freeai.com/api/v1`, native OpenAI Chat Completions only;
+  `FREEAI_BUILTIN` is its built-in catalog of the three documented Auto routes).
 
 A model accepts some formats natively (one fixed format per subscription provider; per model, or uniformly, on a
 gateway); a request in any other format answers 400 `unsupported_feature`.
@@ -83,7 +85,7 @@ held only after P5 was cancelled on 2026-10-14 and its translation-only code rem
 | Gateway credential: `Authorization: Bearer` on every endpoint of every gateway (OpenCode since its 2026-10-12 Console migration), except OpenCode's Gemini endpoints, which take `x-goog-api-key` as OpenCode sends it | rules R1, C1, Z14, recon gap O4 |
 | OpenCode Console cells: addresses `opencode.ai/inference/{openai/v1, anthropic/v1, google/v1beta}` and `/inference/go/{openai/v1, anthropic/v1, google/v1beta}` (the Gemini key in `x-goog-api-key`); the client's `User-Agent`, `x-opencode-session` and OpenCode's other own headers (`b3`, `traceparent`, `x-opencode-client`, `x-opencode-project`, session ids) forwarded as sent, never invented (the proxy's own `User-Agent` only when the client sends none, so OpenCode's free models answer opencode through the proxy); no explicit `accept`; the workspace's config headers (`x-opencode-org-id`) sent; the model lists are the reference catalog's, never the gateway's `/v1/models` | rules Z12–Z15, Z20, [Z26](docs/reference/2026-10-19-17-18-z26-opencode-free-tier-probe.md), recon gaps O1–O5 ([gap report §7](docs/reference/2026-10-21-20-44-recon-gap-report.md#7-opencode-v211-opencode-and-opencode-go-cells)) |
 | OpenCode Console cells without a client `x-opencode-session`: the conversation's own id (Claude Code's `metadata.user_id` session, the Responses `prompt_cache_key`), else `ap_` + a 64-bit FNV-1a hash of the first user turn (rule Z24) | [live validation F3](docs/reference/2026-10-13-02-52-live-validation-findings.md) |
-| Gateway model formats: OpenRouter every model Chat/Responses/Messages; OpenCode per model from the reference catalog's (models.opencode.ai, formerly models.dev) `provider.npm`; Cheaper Inference per model from `supported_endpoints`/`endpoint`; a model whose formats are unknown is forwarded as sent | rules R2, Z5–Z6, C3 |
+| Gateway model formats: OpenRouter every model Chat/Responses/Messages; OpenCode per model from the reference catalog's (models.opencode.ai, formerly models.dev) `provider.npm`; Cheaper Inference per model from `supported_endpoints`/`endpoint`; FreeAI every model `openai-chat` only; a model whose formats are unknown is forwarded as sent | rules R2, Z5–Z6, C3 |
 
 ## 4. Behaviour laws
 - **Evidence only.** Every translation rule cites a spec in `docs/reference/specs/` or a capture in
